@@ -1,7 +1,9 @@
 # OWNER_TODO.md
 
-Items requiring owner action (keys, real photos, deployment, or external accounts):
+Items requiring owner action or approval (personal project — no company VPS, domain, database, or billing):
 
-1. **Real Spot Photos (M4)**: Currently using clearly labeled `DEMO` spot cards. Once you capture real photos of the 30 Bhubaneswar spots, run `node scripts/import-photos.mjs <input_dir> <output_dir>` to strip EXIF/GPS and compress them under 200 KB, and wire them into the private photo store.
-2. **Cloudflare Deployment (Post-M7)**: `wrangler.jsonc` is configured for local `wrangler dev` with local D1 and Durable Objects. To deploy to production, create a Cloudflare D1 database, update `database_id` in `wrangler.jsonc`, and run `wrangler deploy`.
-3. **Real-Device Phone Playtest**: Automated browser tests verify layout at 375 px, functionality, and desktop WebGL FPS, but cannot verify whether the game feels fun or runs smoothly on an actual mid-range Android phone.
+1. **Managed Node.js Hosting Selection (Post-M5)**: Once the local 3D game and Colyseus multiplayer pass M5, review managed Node.js hosting options that support persistent WebSockets (checking sleep limits, connection limits, and pricing). Do not purchase any plan without owner approval.
+2. **MySQL 8 Database (Optional for Durable Match History)**: Provide a personal MySQL 8 connection string via `.env` (`DATABASE_URL`) when durable match summaries are ready to be enabled.
+3. **Physical Android Device Testing (M1, M6, M7)**: Automated tests cannot verify real-device touch feel, Android WebView WebGL FPS, or fun-factor. Physical Android testing will be needed for M1/M6/M7 gates.
+4. **Real Spot Photos / Custom 3D GLB Models (Optional)**: Current UI uses original SVG art; V3 3D will use original/CC0 low-poly primitives or GLB models recorded in `ASSETS.md`.
+5. **Release APK Signing & Play Store Publishing (Post-M7)**: Debug APK only during development; release signing and publishing require separate owner approval.
