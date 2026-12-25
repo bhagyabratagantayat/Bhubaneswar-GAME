@@ -554,3 +554,21 @@ document.getElementById('btn-home').addEventListener('click', () => {
   }
   showScreen('home');
 });
+
+// 3D / Camera / Quality controls (M5)
+document.getElementById('btn-toggle-3d').addEventListener('click', (e) => {
+  if (!mapBoard) return;
+  const topDown = mapBoard.toggleTopDown();
+  e.target.textContent = topDown ? '3D' : '2D';
+});
+
+document.getElementById('btn-follow-piece').addEventListener('click', () => {
+  const view = getActiveView();
+  if (mapBoard && view) mapBoard.followPiece(view);
+});
+
+document.getElementById('btn-low-quality').addEventListener('click', (e) => {
+  if (!mapBoard) return;
+  const low = mapBoard.toggleLowQuality();
+  e.target.textContent = low ? 'LQ' : 'HQ';
+});

@@ -1,4 +1,6 @@
-// 2D MapLibre GL JS board renderer for CHOR DHARA.
+import { createCity3DLayer } from '/js/city3d.js';
+
+// MapLibre GL JS + Three.js 3D board renderer for CHOR DHARA.
 export function createMap2D(containerId, graph, onSpotClick) {
   const spotMap = new Map(graph.spots.map((s) => [s.id, s]));
 
@@ -6,14 +8,20 @@ export function createMap2D(containerId, graph, onSpotClick) {
     container: containerId,
     style: 'https://tiles.openfreemap.org/styles/liberty',
     center: [85.833, 20.274],
-    zoom: 12.6,
-    pitch: 0,
+    zoom: 13.0,
+    pitch: 50,
+    bearing: -15,
     attributionControl: true,
+    antialias: true,
   });
 
   let ready = false;
   let pendingState = null;
   let currentLegalTargets = new Set();
+  let isTopDown = false;
+  let lowQuality = false;
+
+  const city3d = createCity3DLayer(graph);
 
   const edgeFeatures = graph.edges.map((e, idx) => {
     const a = spotMap.get(e.from);
@@ -64,6 +72,7 @@ export function createMap2D(containerId, graph, onSpotClick) {
           geometry: { type: 'Point', coordinates: [s.lng, s.lat] },
         });
       }
+      // Police clients NEVER receive chorSpotId and NEVER render Chor
       if (view.chorSpotId) {
         const s = spotMap.get(view.chorSpotId);
         if (s) {
@@ -83,7 +92,63 @@ export function createMap2D(containerId, graph, onSpotClick) {
     return features;
   }
 
+  function applyNightDuskTheme() {
+    const style = map.getStyle();
+    if (!style?.layers) return;
+
+    for (const layer of style.layers) {
+      try {
+        if (layer.type === 'background') {
+          map.setPaintProperty(layer.id, 'background-color', '#0e1526');
+        } else if (layer.id.includes('water') && layer.type === 'fill') {
+          map.setPaintProperty(layer.id, 'fill-color', '#0b2847');
+        } else if (
+          (layer.id.includes('park') || layer.id.includes('grass') || layer.id.includes('wood')) &&
+          layer.type === 'fill'
+        ) {
+          map.setPaintProperty(layer.id, 'fill-color', '#112d28');
+        } else if (layer.id.includes('building') && layer.type === 'fill') {
+          map.setPaintProperty(layer.id, 'fill-color', '#162038');
+        } else if (layer.type === 'line' && layer['source-layer'] === 'transportation') {
+          const isMajor =
+            layer.id.includes('motorway') ||
+            layer.id.includes('trunk') ||
+            layer.id.includes('primary');
+          map.setPaintProperty(layer.id, 'line-color', isMajor ? '#3b4b6b' : '#222d44');
+        }
+      } catch {
+        // Skip layers whose paint properties differ
+      }
+    }
+
+    // Extruded OSM buildings (varied default heights when height is missing)
+    const vectorSource = Object.keys(style.sources || {}).find(
+      (k) => style.sources[k].type === 'vector'
+    );
+    if (vectorSource && !map.getLayer('osm-buildings-3d')) {
+      map.addLayer({
+        id: 'osm-buildings-3d',
+        source: vectorSource,
+        'source-layer': 'building',
+        type: 'fill-extrusion',
+        minzoom: 12,
+        paint: {
+          'fill-extrusion-color': '#1b2640',
+          'fill-extrusion-height': [
+            'coalesce',
+            ['get', 'render_height'],
+            ['+', 8, ['*', ['%', ['coalesce', ['id'], 7], 5], 6]],
+          ],
+          'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
+          'fill-extrusion-opacity': 0.72,
+        },
+      });
+    }
+  }
+
   map.on('load', () => {
+    applyNightDuskTheme();
+
     map.addSource('game-edges', {
       type: 'geojson',
       data: { type: 'FeatureCollection', features: edgeFeatures },
@@ -102,7 +167,7 @@ export function createMap2D(containerId, graph, onSpotClick) {
       type: 'line',
       source: 'game-edges',
       filter: ['==', ['get', 'transport'], 'auto'],
-      paint: { 'line-color': '#ffb830', 'line-width': 3 },
+      paint: { 'line-color': '#ffb830', 'line-width': 3.5 },
     });
 
     map.addLayer({
@@ -110,7 +175,7 @@ export function createMap2D(containerId, graph, onSpotClick) {
       type: 'line',
       source: 'game-edges',
       filter: ['==', ['get', 'transport'], 'bus'],
-      paint: { 'line-color': '#22d3ee', 'line-width': 4 },
+      paint: { 'line-color': '#22d3ee', 'line-width': 4.5 },
     });
 
     map.addSource('game-spots', {
@@ -123,9 +188,9 @@ export function createMap2D(containerId, graph, onSpotClick) {
       type: 'circle',
       source: 'game-spots',
       paint: {
-        'circle-radius': ['case', ['==', ['get', 'isLegal'], 1], 11, 7],
+        'circle-radius': ['case', ['==', ['get', 'isLegal'], 1], 12, 7],
         'circle-color': ['case', ['==', ['get', 'isLegal'], 1], '#00d2a0', '#1e293b'],
-        'circle-stroke-width': 2,
+        'circle-stroke-width': 2.5,
         'circle-stroke-color': '#ffffff',
       },
     });
@@ -137,14 +202,14 @@ export function createMap2D(containerId, graph, onSpotClick) {
       layout: {
         'text-field': ['get', 'name'],
         'text-font': ['Noto Sans Regular'],
-        'text-size': 10,
-        'text-offset': [0, 1.3],
+        'text-size': 11,
+        'text-offset': [0, 1.4],
         'text-anchor': 'top',
       },
       paint: {
         'text-color': '#f8fafc',
         'text-halo-color': '#0b1020',
-        'text-halo-width': 1.5,
+        'text-halo-width': 2,
       },
     });
 
@@ -158,11 +223,11 @@ export function createMap2D(containerId, graph, onSpotClick) {
       type: 'circle',
       source: 'game-pieces',
       paint: {
-        'circle-radius': 14,
+        'circle-radius': 13,
         'circle-color': ['case', ['==', ['get', 'role'], 'chor'], '#ff4757', '#3794ff'],
         'circle-stroke-width': 2.5,
         'circle-stroke-color': '#ffffff',
-        'circle-opacity': ['case', ['==', ['get', 'moved'], 1], 0.55, 1],
+        'circle-opacity': ['case', ['==', ['get', 'moved'], 1], 0.55, 0.9],
       },
     });
 
@@ -179,6 +244,9 @@ export function createMap2D(containerId, graph, onSpotClick) {
         'text-color': '#ffffff',
       },
     });
+
+    // Add Three.js custom 3D layer on top
+    map.addLayer(city3d.layer);
 
     map.on('click', 'spots-circle', (ev) => {
       const f = ev.features?.[0];
@@ -215,7 +283,47 @@ export function createMap2D(containerId, graph, onSpotClick) {
       type: 'FeatureCollection',
       features: buildPieceFeatures(view),
     });
+    city3d.setState(view);
   }
 
-  return { map, update };
+  function toggleTopDown() {
+    isTopDown = !isTopDown;
+    map.easeTo({
+      pitch: isTopDown ? 0 : 50,
+      bearing: isTopDown ? 0 : -15,
+      duration: 450,
+    });
+    return isTopDown;
+  }
+
+  function followPiece(view) {
+    if (!view) return;
+    let targetSpotId = view.chorSpotId;
+    if (!targetSpotId) {
+      const myPiece = (view.policePieces || []).find((p) => p.ownerPlayerId === view.myPlayerId);
+      targetSpotId = myPiece?.spotId;
+    }
+    const spot = spotMap.get(targetSpotId);
+    if (spot) {
+      map.easeTo({ center: [spot.lng, spot.lat], zoom: 14.2, duration: 500 });
+    }
+  }
+
+  function toggleLowQuality() {
+    lowQuality = !lowQuality;
+    city3d.setLowQuality(lowQuality);
+    if (map.getLayer('osm-buildings-3d')) {
+      map.setLayoutProperty('osm-buildings-3d', 'visibility', lowQuality ? 'none' : 'visible');
+    }
+    return lowQuality;
+  }
+
+  return {
+    map,
+    update,
+    toggleTopDown,
+    followPiece,
+    toggleLowQuality,
+    getFps: city3d.getFps,
+  };
 }

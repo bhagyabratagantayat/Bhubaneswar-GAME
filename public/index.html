@@ -7,6 +7,13 @@
   <link rel="icon" href="data:," />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
   <link rel="stylesheet" href="/styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
 </head>
 <body>
   <div id="app">
@@ -84,7 +91,9 @@
           <span class="label">TIMER</span>
           <strong id="hud-timer">30s</strong>
         </div>
-        <button id="btn-toggle-3d" class="btn-icon hidden" type="button" title="Toggle 2D/3D">3D</button>
+        <button id="btn-follow-piece" class="btn-icon" type="button" title="Center on my piece">Me</button>
+        <button id="btn-toggle-3d" class="btn-icon" type="button" title="Toggle 2D/3D">2D</button>
+        <button id="btn-low-quality" class="btn-icon" type="button" title="Low quality toggle">HQ</button>
       </header>
 
       <div id="map-container">
