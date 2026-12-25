@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>CHOR DHARA — Printable Paper-Test Kit</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      margin: 24px;
+      color: #111;
+      line-height: 1.4;
+    }
+    h1, h2 { margin: 0 0 8px; }
+    .subtitle { color: #444; margin-bottom: 16px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+    .card {
+      border: 1.5px solid #222;
+      border-radius: 6px;
+      padding: 12px;
+      break-inside: avoid;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+    th, td { border: 1px solid #444; padding: 4px 6px; text-align: center; }
+    th { background: #eee; }
+    .tokens { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+    .token {
+      width: 44px; height: 44px; border-radius: 50%;
+      border: 2px solid #111; display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 12px;
+    }
+    .chor { background: #ffd6d6; }
+    .police { background: #d6e4ff; }
+    .ticket {
+      display: inline-block; border: 1px dashed #333; padding: 4px 10px;
+      margin: 3px; font-size: 12px; font-weight: 600;
+    }
+    @media print {
+      body { margin: 8mm; }
+      .no-print { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="no-print" style="margin-bottom: 12px;">
+    <button onclick="window.print()">Print Paper-Test Kit</button>
+  </div>
+  <h1>CHOR DHARA — Printable Paper-Test Kit</h1>
+  <p class="subtitle">2–4 Players | 15 Rounds | Bhubaneswar 30-Spot Graph (Print &amp; Cut)</p>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Quick Rules</h2>
+      <ul style="margin:6px 0 0 18px; padding:0; font-size:13px;">
+        <li><strong>Roles:</strong> 1 Chor (secret), rest Police. (2P: 1 Police controls 2 pieces; 3P: 2 Police; 4P: 3 Police).</li>
+        <li><strong>Start:</strong> All on different spots; each Police piece &ge; 3 edges from Chor.</li>
+        <li><strong>Tickets:</strong> Chor has <strong>5 Auto, 3 Bus</strong>. Police team shares <strong>5 Auto, 3 Bus</strong>. Walk is free.</li>
+        <li><strong>Turn:</strong> Chor moves first (secretly writes spot + announces transport), then Police move each piece at most once.</li>
+        <li><strong>Photo Rounds (3, 6, 9, 12, 15):</strong> Chor reveals spot photo. Once per match, Chor may play a <strong>Fake Photo</strong> of an adjacent empty spot.</li>
+        <li><strong>Win:</strong> Police win on capture or if Chor has no legal move. Chor wins after surviving Round 15 Police turn.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>Cut-Out Tokens &amp; Tickets</h2>
+      <div class="tokens">
+        <div class="token chor">CHOR</div>
+        <div class="token police">P1</div>
+        <div class="token police">P2</div>
+        <div class="token police">P3</div>
+      </div>
+      <div style="margin-top:10px;">
+        <strong>Chor Tickets (cross out):</strong><br/>
+        <span class="ticket">AUTO 1</span><span class="ticket">AUTO 2</span><span class="ticket">AUTO 3</span><span class="ticket">AUTO 4</span><span class="ticket">AUTO 5</span>
+        <span class="ticket">BUS 1</span><span class="ticket">BUS 2</span><span class="ticket">BUS 3</span>
+      </div>
+      <div style="margin-top:8px;">
+        <strong>Police Team Tickets (cross out):</strong><br/>
+        <span class="ticket">AUTO 1</span><span class="ticket">AUTO 2</span><span class="ticket">AUTO 3</span><span class="ticket">AUTO 4</span><span class="ticket">AUTO 5</span>
+        <span class="ticket">BUS 1</span><span class="ticket">BUS 2</span><span class="ticket">BUS 3</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Chor Secret Log Sheet (15 Rounds)</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Round</th>
+          <th>1</th><th>2</th><th>3*</th><th>4</th><th>5</th>
+          <th>6*</th><th>7</th><th>8</th><th>9*</th><th>10</th>
+          <th>11</th><th>12*</th><th>13</th><th>14</th><th>15*</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Spot #</strong></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+        <tr><td><strong>Mode (W/A/B)</strong></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+        <tr><td><strong>Fake Photo?</strong></td><td>-</td><td>-</td><td></td><td>-</td><td>-</td><td></td><td>-</td><td>-</td><td></td><td>-</td><td>-</td><td></td><td>-</td><td>-</td><td></td></tr>
+      </tbody>
+    </table>
+    <p style="font-size:11px; margin:6px 0 0;">* Photo rounds: 3, 6, 9, 12, 15. Fake photo allowed at most once per match.</p>
+  </div>
+</body>
+</html>

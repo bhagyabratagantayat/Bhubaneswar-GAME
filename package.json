@@ -1,0 +1,17 @@
+{
+  "name": "chor-dhara",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "sync:core": "node scripts/sync-core.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "dev": "npm run sync:core && wrangler dev",
+    "db:migrate:local": "wrangler d1 migrations apply chor_dhara_db --local"
+  },
+  "devDependencies": {
+    "vitest": "3.2.4",
+    "wrangler": "4.177.0"
+  }
+}
