@@ -4,9 +4,10 @@
 - [M0] Initialized Git repo, `package.json` (pinned `vitest@3.2.4`, `wrangler@4.177.0`), `.gitignore`, `src/core/config.js`, smoke test, `OWNER_TODO.md`, `ASSETS.md`, and printable paper-test kit (`docs/PAPER_TEST_KIT.html`).
 - [M1] Implemented `src/core/graph.js` and `src/core/engine.js` with full Section 2 rules, role-safe `getViewForPlayer`, duplicate `moveId` handling, timeouts, disconnects, and 1,000-match simulation (10/10 tests passing).
 - [M2] Fetched 30 real Bhubaneswar OSM spots with source IDs (`src/core/bhubaneswar-graph.js`, 69 edges), built 2D MapLibre GL JS board (`public/js/map2d.js`) + mobile-first pass-and-play UI (`public/js/app.js`). Verified full 2P, 3P, 4P matches in headless Edge at 375 px with 0 console/HTTP errors.
+- [M3] Implemented Cloudflare Worker (`src/worker.js`), Durable Object `GameRoom` (`src/server/room-do.js`) with WebSocket hibernation, SQLite storage, alarms, one-socket-per-token, origin check, 8 KB limit, rate limiting, and `public/js/net.js`. Passed 4-context online match, leak, duplicate `moveId`, late-move, and rate-limit tests against `wrangler dev`.
 
 ## Next
-- [M3] Wire online WebSocket client (`public/js/net.js`), apply local D1 migrations, and pass M3 gate (4 browser contexts finish a match; leak, duplicate, late-move tests against `wrangler dev`).
+- [M4] Add photo import script (`scripts/import-photos.mjs`) that strips EXIF/GPS and compresses under 200 KB, and verify unauthorized photo requests fail.
 
 ## Decisions
 - Use `vitest` (3.2.4) for unit and simulation tests.
