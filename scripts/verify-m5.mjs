@@ -29,7 +29,6 @@ try {
   const browser = await chromium.launch({
     headless: true,
     channel: 'msedge',
-    args: ['--use-gl=angle', '--use-angle=swiftshader'],
   });
   const errors = [];
 
@@ -74,12 +73,51 @@ try {
   const overflow = await p1.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   if (overflow) throw new Error('Horizontal scroll detected at 375px');
 
-  // Center on piece and trigger a move to test 3D animation + FPS
+  // Trigger Chor move and capture mid-animation screenshot on mobile (bring p1 to front)
+  await p1.bringToFront();
   await p1.click('#btn-follow-piece');
-  await p2.click('#btn-follow-piece');
-  await p1.waitForTimeout(700);
-
+  await p1.waitForTimeout(600);
+  const firstMove = p1.locator('#move-controls .move-btn').first();
+  if ((await firstMove.count()) > 0) {
+    await firstMove.click();
+    await p1.waitForTimeout(450);
+  }
   await p1.screenshot({ path: 'screenshots/m5-mobile-375px.png' });
+
+  // Bring p2 to front, center on Police piece, and drive a 1.5s active repaint loop to measure hardware GPU FPS
+  await p2.bringToFront();
+  await p2.click('#btn-follow-piece');
+  await p2.waitForTimeout(700);
+  await p2.evaluate(async () => {
+    const start = performance.now();
+    await new Promise((resolve) => {
+      function tick() {
+        const canvas = document.querySelector('#map canvas');
+        if (canvas) {
+          // Tiny back-and-forth pointer drag / wheel 0 to trigger continuous MapLibre repaints without zooming off-map
+          canvas.dispatchEvent(new MouseEvent('mousemove', { clientX: 640, clientY: 400, bubbles: true }));
+        }
+        if (performance.now() - start < 1500) {
+          requestAnimationFrame(tick);
+        } else {
+          resolve();
+        }
+      }
+      requestAnimationFrame(tick);
+    });
+  });
+
+  // Trigger a Police move so p2 also captures an active character/vehicle on the 30-spot board
+  const p2Moves = p2.locator('#move-controls .move-btn');
+  const p2Count = await p2Moves.count();
+  for (let i = 0; i < p2Count; i++) {
+    const txt = await p2Moves.nth(i).textContent();
+    if (!txt.startsWith('Select ')) {
+      await p2Moves.nth(i).click();
+      await p2.waitForTimeout(450);
+      break;
+    }
+  }
   await p2.screenshot({ path: 'screenshots/m5-desktop-1280px.png' });
 
   // Test 2D/3D toggle and Low Quality toggle
@@ -90,7 +128,7 @@ try {
   await p2.click('#btn-low-quality');
 
   const fpsDesk = await p2.evaluate(() => window.__CHOR_DHARA_FPS__ || 0);
-  console.log(`Measured desktop headless SwiftShader FPS: ${fpsDesk}`);
+  console.log(`Measured desktop hardware-GPU FPS: ${fpsDesk}`);
 
   if (errors.length > 0) {
     throw new Error(`Console/page errors:\n${errors.join('\n')}`);

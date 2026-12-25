@@ -90,69 +90,69 @@ export function createCity3DLayer(graph) {
   dirLight.position.set(0.5, -0.5, 1.0);
   scene.add(dirLight);
 
-  // Decorative props group (lamps + instanced trees)
-  const lampsGroup = new THREE.Group();
-  scene.add(lampsGroup);
-
+  // Decorative props: instanced street lamps + instanced trees (4 draw calls total)
+  const projMatrix = new THREE.Matrix4();
   let treesTrunkMesh = null;
   let treesCrownMesh = null;
 
   function buildStaticProps() {
     const refMerc = lngLatToMercator(graph.spots[0].lng, graph.spots[0].lat, 0);
     const mUnit = refMerc.meterInMercatorCoordinateUnits();
+    const dummy = new THREE.Object3D();
 
-    // Street lamps near every spot (offset +18m east, +12m north)
-    const poleGeo = new THREE.CylinderGeometry(0.8, 1.1, 18, 6);
+    // Instanced street lamps near every spot (offset +18m east, +12m north)
+    const lampCount = graph.spots.length;
+    const poleGeo = new THREE.CylinderGeometry(1.1, 1.5, 26, 6);
     const poleMat = new THREE.MeshLambertMaterial({ color: 0x475569 });
-    const bulbGeo = new THREE.SphereGeometry(2.5, 8, 8);
+    const bulbGeo = new THREE.SphereGeometry(3.6, 8, 8);
     const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd166 });
 
-    for (const s of graph.spots) {
+    const lampPoles = new THREE.InstancedMesh(poleGeo, poleMat, lampCount);
+    const lampBulbs = new THREE.InstancedMesh(bulbGeo, bulbMat, lampCount);
+
+    for (let i = 0; i < lampCount; i++) {
+      const s = graph.spots[i];
       const m = lngLatToMercator(s.lng + 0.00018, s.lat + 0.00012, 0);
-      const lamp = new THREE.Group();
-      lamp.position.set(m.x, m.y, 0);
-      lamp.scale.set(mUnit * 1.5, mUnit * 1.5, mUnit * 1.5);
-      lamp.rotation.x = Math.PI / 2;
+      dummy.position.set(m.x, m.y, 13 * mUnit);
+      dummy.rotation.set(Math.PI / 2, 0, 0);
+      dummy.scale.set(mUnit, mUnit, mUnit);
+      dummy.updateMatrix();
+      lampPoles.setMatrixAt(i, dummy.matrix);
 
-      const pole = new THREE.Mesh(poleGeo, poleMat);
-      pole.position.y = 9;
-      lamp.add(pole);
-
-      const bulb = new THREE.Mesh(bulbGeo, bulbMat);
-      bulb.position.y = 19;
-      lamp.add(bulb);
-
-      lampsGroup.add(lamp);
+      dummy.position.set(m.x, m.y, 27 * mUnit);
+      dummy.updateMatrix();
+      lampBulbs.setMatrixAt(i, dummy.matrix);
     }
+    scene.add(lampPoles);
+    scene.add(lampBulbs);
 
     // Instanced low-poly trees (60 trees around spots)
     const treeCount = graph.spots.length * 2;
-    const trunkGeo = new THREE.CylinderGeometry(1.2, 1.6, 8, 5);
+    const trunkGeo = new THREE.CylinderGeometry(1.5, 2.0, 11, 5);
     const trunkMat = new THREE.MeshLambertMaterial({ color: 0x5c4033 });
-    const crownGeo = new THREE.ConeGeometry(6, 16, 6);
+    const crownGeo = new THREE.ConeGeometry(8, 22, 6);
     const crownMat = new THREE.MeshLambertMaterial({ color: 0x15803d });
 
     treesTrunkMesh = new THREE.InstancedMesh(trunkGeo, trunkMat, treeCount);
     treesCrownMesh = new THREE.InstancedMesh(crownGeo, crownMat, treeCount);
-    const dummy = new THREE.Object3D();
 
     let idx = 0;
     for (let i = 0; i < graph.spots.length; i++) {
       const s = graph.spots[i];
       for (let k = 0; k < 2; k++) {
-        const angle = (i * 1.7 + k * 2.9);
+        const angle = i * 1.7 + k * 2.9;
         const m = lngLatToMercator(
           s.lng + Math.cos(angle) * 0.00045,
           s.lat + Math.sin(angle) * 0.00045,
           0
         );
-        dummy.position.set(m.x, m.y, 4 * mUnit);
+        dummy.position.set(m.x, m.y, 5.5 * mUnit);
         dummy.rotation.set(Math.PI / 2, 0, 0);
         dummy.scale.set(mUnit, mUnit, mUnit);
         dummy.updateMatrix();
         treesTrunkMesh.setMatrixAt(idx, dummy.matrix);
 
-        dummy.position.set(m.x, m.y, 14 * mUnit);
+        dummy.position.set(m.x, m.y, 19 * mUnit);
         dummy.updateMatrix();
         treesCrownMesh.setMatrixAt(idx, dummy.matrix);
         idx++;
@@ -317,7 +317,7 @@ export function createCity3DLayer(graph) {
         activeObj.scale.set(charScale, charScale, charScale);
       }
 
-      camera.projectionMatrix = new THREE.Matrix4().fromArray(matrix);
+      camera.projectionMatrix = projMatrix.fromArray(matrix);
       renderer.resetState();
       renderer.render(scene, camera);
 

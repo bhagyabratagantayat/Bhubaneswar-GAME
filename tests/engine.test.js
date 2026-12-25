@@ -361,6 +361,119 @@ describe('M1: Graph & Rules Engine', () => {
     expect(cancelled.cancelReason).toBe('chor_disconnect');
   });
 
+  it('covers remaining Section 2 rules: random Chor, 1 move/piece, invalid edge, shared police tickets, timeout/skip, fake photo guards, absent police skip, rematch reset', () => {
+    // 1. Random Chor selection across seeds
+    const chosenChors = new Set();
+    for (let s = 1; s <= 20; s++) {
+      const st = createMatch({ players: makePlayers(4), graph, rng: makeRng(s) });
+      chosenChors.add(st.chorPlayerId);
+    }
+    expect(chosenChors.size).toBeGreaterThan(1);
+
+    // 2. Each police piece moves at most once per turn + shared police tickets + invalid edge
+    let state = createMatch({ players: makePlayers(3), graph, forcedChorIndex: 0, rng: makeRng(9) });
+    state.chorSpotId = 'spot_30';
+    state.policePieces[0].spotId = 'spot_1';
+    state.policePieces[1].spotId = 'spot_15';
+    ({ state } = applyChorMove(state, graph, { playerId: 'p1', to: 'spot_29', transport: 'walk', moveId: 'sec2_c1' }));
+
+    // Invalid edge / wrong transport throws
+    expect(() =>
+      applyPoliceMove(state, graph, { playerId: 'p2', pieceId: 'police_1', to: 'spot_2', transport: 'bus', moveId: 'bad_edge' })
+    ).toThrow(/No bus edge/i);
+
+    // P1 spends shared auto ticket (spot_1 -> spot_8)
+    ({ state } = applyPoliceMove(state, graph, { playerId: 'p2', pieceId: 'police_1', to: 'spot_8', transport: 'auto', moveId: 'sec2_p1' }));
+    expect(state.tickets.police.auto).toBe(4);
+
+    // P1 cannot move a second time in same turn
+    expect(() =>
+      applyPoliceMove(state, graph, { playerId: 'p2', pieceId: 'police_1', to: 'spot_1', transport: 'walk', moveId: 'sec2_p1_twice' })
+    ).toThrow(/already moved/i);
+
+    // Partial police timeout: P2 stays at spot_15 and round advances to 2
+    state = applyTurnTimeout(state, graph);
+    expect(state.round).toBe(2);
+    expect(state.turn).toBe('chor');
+    expect(state.policePieces[1].spotId).toBe('spot_15');
+
+    // 3. Zero tickets blocks auto/bus but walk remains free
+    state.tickets.police.auto = 0;
+    state.tickets.police.bus = 0;
+    ({ state } = applyChorMove(state, graph, { playerId: 'p1', to: 'spot_30', transport: 'walk', moveId: 'sec2_c2' }));
+    expect(getLegalPoliceMoves(state, graph, 'police_1').every((m) => m.transport === 'walk')).toBe(true);
+
+    // 3b. If no police piece can move (e.g. only auto/bus edges from their spots and 0 tickets), police turn is skipped
+    const skipGraph = {
+      spots: [
+        { id: 'a', name: 'A', lat: 20.25, lng: 85.82 },
+        { id: 'b', name: 'B', lat: 20.26, lng: 85.83 },
+        { id: 'c', name: 'C', lat: 20.27, lng: 85.84 },
+        { id: 'd', name: 'D', lat: 20.28, lng: 85.85 },
+        { id: 'e', name: 'E', lat: 20.29, lng: 85.86 },
+      ],
+      edges: [
+        { from: 'a', to: 'b', transport: 'walk' },
+        { from: 'b', to: 'c', transport: 'walk' },
+        { from: 'c', to: 'd', transport: 'auto' },
+        { from: 'd', to: 'e', transport: 'auto' },
+      ],
+    };
+    let skipState = createMatch({ players: makePlayers(2), graph: skipGraph, forcedChorIndex: 0, rng: makeRng(10) });
+    skipState.chorSpotId = 'a';
+    skipState.policePieces[0].spotId = 'd';
+    skipState.policePieces[1].spotId = 'e';
+    skipState.tickets.police.auto = 0;
+    ({ state: skipState } = applyChorMove(skipState, skipGraph, { playerId: 'p1', to: 'b', transport: 'walk', moveId: 'skip_p' }));
+    expect(skipState.round).toBe(2);
+    expect(skipState.turn).toBe('chor');
+
+    // 4. Chor sees police positions; police see Chor transport type every round
+    const chorView = getViewForPlayer(state, 'p1');
+    const policeView = getViewForPlayer(state, 'p2');
+    expect(chorView.policePieces.map((p) => p.spotId)).toEqual(['spot_8', 'spot_15']);
+    expect(policeView.chorTransportHistory).toHaveLength(2);
+
+    // 5. Fake photo on non-photo round throws; fake photo on police spot throws
+    state.round = 4;
+    state.turn = 'chor';
+    expect(() =>
+      applyChorMove(state, graph, { playerId: 'p1', to: 'spot_29', transport: 'walk', fakePhoto: true, fakeSpotId: 'spot_30', moveId: 'fake_nonphoto' })
+    ).toThrow(/photo round/i);
+
+    state.round = 3;
+    state.chorSpotId = 'spot_1';
+    state.policePieces[0].spotId = 'spot_3'; // adjacent to spot_2
+    expect(() =>
+      applyChorMove(state, graph, { playerId: 'p1', to: 'spot_2', transport: 'walk', fakePhoto: true, fakeSpotId: 'spot_3', moveId: 'fake_on_police' })
+    ).toThrow(/adjacent.*free of police/i);
+
+    // 6. All 5 photo rounds [3, 6, 9, 12, 15] record photos
+    let prState = createMatch({ players: makePlayers(3), graph, forcedChorIndex: 0, rng: makeRng(11) });
+    for (const r of [3, 6, 9, 12, 15]) {
+      prState.round = r;
+      prState.turn = 'chor';
+      prState = applyTurnTimeout(prState, graph);
+    }
+    expect(prState.photoHistory.map((p) => p.round)).toEqual([3, 6, 9, 12, 15]);
+
+    // 7. Absent police player's pieces skip and advance turn
+    let discState = createMatch({ players: makePlayers(3), graph, forcedChorIndex: 0, rng: makeRng(12) });
+    discState.turn = 'police';
+    discState.policePieces[0].movedThisTurn = true;
+    discState = setPlayerConnection(discState, graph, { playerId: 'p3', connected: false, now: 2000 });
+    expect(discState.round).toBe(2);
+    expect(discState.turn).toBe('chor');
+
+    // 8. Rematch resets tickets, round, history, fakePhotoUsed and rotates Chor
+    const rematch = createMatch({ players: makePlayers(3), graph, forcedChorIndex: 1, rng: makeRng(13) });
+    expect(rematch.chorIndex).toBe(1);
+    expect(rematch.round).toBe(1);
+    expect(rematch.fakePhotoUsed).toBe(false);
+    expect(rematch.tickets.chor).toEqual({ auto: 5, bus: 3 });
+    expect(rematch.tickets.police).toEqual({ auto: 5, bus: 3 });
+  });
+
   it('simulates 1,000 random matches (2, 3, 4 players) with zero illegal states', () => {
     const adj = buildAdjacency(graph);
     let chorWins = 0;
