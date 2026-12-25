@@ -184,6 +184,17 @@ input, select {
   line-height: 1.4;
 }
 
+.home-error {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(255, 71, 87, 0.16);
+  border: 1px solid var(--chor);
+  color: #ffb3ba;
+  font-size: 12px;
+  text-align: center;
+}
+
 .hidden {
   display: none !important;
 }

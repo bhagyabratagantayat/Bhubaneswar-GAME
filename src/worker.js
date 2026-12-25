@@ -70,6 +70,21 @@ export default {
       }
     }
 
+    // Match history from D1 (M6)
+    if (path === '/api/history' && request.method === 'GET') {
+      if (!env.DB) {
+        return Response.json({ matches: [] });
+      }
+      const { results } = await env.DB.prepare(
+        `SELECT m.id, m.room_code, m.status, m.winner, m.cancel_reason, m.player_count, m.created_at, m.ended_at,
+                (SELECT COUNT(*) FROM moves mv WHERE mv.match_id = m.id) AS move_count
+         FROM matches m
+         ORDER BY m.ended_at DESC
+         LIMIT 20`
+      ).all();
+      return Response.json({ matches: results || [] });
+    }
+
     // Create room
     if (path === '/api/rooms' && request.method === 'POST') {
       const body = await request.json().catch(() => ({}));

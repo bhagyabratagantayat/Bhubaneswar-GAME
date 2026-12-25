@@ -246,24 +246,37 @@ function renderLobby(lobby) {
   }
 }
 
+function showHomeError(msg) {
+  const el = document.getElementById('home-error');
+  if (!msg) {
+    el.classList.add('hidden');
+    el.textContent = '';
+  } else {
+    el.textContent = msg;
+    el.classList.remove('hidden');
+  }
+}
+
 document.getElementById('btn-create-room').addEventListener('click', async () => {
+  showHomeError('');
   const nickname = document.getElementById('input-nickname').value;
   try {
     const res = await createRoom(nickname);
     connectOnline(res);
   } catch (err) {
-    alert(err.message);
+    showHomeError(err.message);
   }
 });
 
 document.getElementById('btn-join-room').addEventListener('click', async () => {
+  showHomeError('');
   const nickname = document.getElementById('input-nickname').value;
   const code = document.getElementById('input-room-code').value;
   try {
     const res = await joinRoom(code, nickname);
     connectOnline(res);
   } catch (err) {
-    alert(err.message);
+    showHomeError(err.message);
   }
 });
 
