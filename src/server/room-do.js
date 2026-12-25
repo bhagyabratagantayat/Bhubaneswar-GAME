@@ -69,6 +69,8 @@ export class GameRoom extends DurableObject {
       return {
         type: 'lobby',
         roomCode: room.roomCode,
+        capacity: room.capacity || CONFIG.MAX_PLAYERS,
+        isPrivate: room.isPrivate !== undefined ? room.isPrivate : true,
         status: room.status,
         myPlayerId: playerId,
         players: room.players.map((p) => ({
@@ -178,11 +180,13 @@ export class GameRoom extends DurableObject {
     await this.loadRoom();
 
     if (url.pathname === '/init' && request.method === 'POST') {
-      const { roomCode, nickname } = await request.json();
+      const { roomCode, nickname, capacity, isPrivate } = await request.json();
       const playerId = crypto.randomUUID();
       const token = randomToken();
       this.room = {
         roomCode,
+        capacity: capacity || CONFIG.MAX_PLAYERS,
+        isPrivate: isPrivate !== undefined ? Boolean(isPrivate) : true,
         status: 'waiting',
         matchId: null,
         matchCreatedAt: null,
@@ -195,7 +199,13 @@ export class GameRoom extends DurableObject {
         match: null,
       };
       await this.saveRoom();
-      return Response.json({ roomCode, playerId, token });
+      return Response.json({
+        roomCode,
+        playerId,
+        token,
+        capacity: this.room.capacity,
+        isPrivate: this.room.isPrivate,
+      });
     }
 
     if (url.pathname === '/join' && request.method === 'POST') {
@@ -205,7 +215,8 @@ export class GameRoom extends DurableObject {
       if (this.room.status !== 'waiting') {
         return Response.json({ error: 'Match already started' }, { status: 400 });
       }
-      if (this.room.players.length >= CONFIG.MAX_PLAYERS) {
+      const maxCap = this.room.capacity || CONFIG.MAX_PLAYERS;
+      if (this.room.players.length >= maxCap) {
         return Response.json({ error: 'Room is full' }, { status: 400 });
       }
       const { nickname } = await request.json();
@@ -323,6 +334,21 @@ export class GameRoom extends DurableObject {
     try {
       if (data.type === 'ping') {
         ws.send(JSON.stringify({ type: 'pong', now }));
+        return;
+      }
+
+      if (data.type === 'room:leave' && this.room.status === 'waiting') {
+        const idx = this.room.players.findIndex((p) => p.id === playerId);
+        if (idx !== -1) {
+          const wasHost = this.room.players[idx].isHost;
+          this.room.players.splice(idx, 1);
+          if (wasHost && this.room.players.length > 0) {
+            this.room.players[0].isHost = true;
+          }
+          await this.saveRoom();
+          this.broadcastState();
+        }
+        ws.close(1000, 'left_room');
         return;
       }
 

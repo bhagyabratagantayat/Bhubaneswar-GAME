@@ -89,13 +89,19 @@ export default {
     if (path === '/api/rooms' && request.method === 'POST') {
       const body = await request.json().catch(() => ({}));
       const nickname = sanitizeNickname(body.nickname);
+      const rawCap = Number(body.capacity);
+      const capacity =
+        Number.isInteger(rawCap) && rawCap >= CONFIG.MIN_PLAYERS && rawCap <= CONFIG.MAX_PLAYERS
+          ? rawCap
+          : CONFIG.MAX_PLAYERS;
+      const isPrivate = body.isPrivate !== undefined ? Boolean(body.isPrivate) : true;
       const roomCode = generateRoomCode();
       const id = env.ROOM.idFromName(roomCode);
       const stub = env.ROOM.get(id);
       return stub.fetch('https://room/init', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ roomCode, nickname }),
+        body: JSON.stringify({ roomCode, nickname, capacity, isPrivate }),
       });
     }
 

@@ -1,0 +1,19 @@
+:root {
+  --bg: #071326;
+  --surface: #101F39;
+  --surface-raised: #172B4B;
+  --border: #304767;
+  --text: #F5F7FC;
+  --muted: #AAB8CC;
+  --saffron: #FF9933;
+  --saffron-dark: #E07814;
+  --green: #138808;
+  --green-bright: #20B982;
+  --blue-police: #2589F4;
+  --red-chor: #E34B55;
+  --success: #20B982;
+  --danger: #F05B62;
+  --focus: #F7C65B;
+  --radius-card: 18px;
+  --radius-btn: 14px;
+}

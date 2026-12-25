@@ -3,7 +3,6 @@ import { BHUBANESWAR_GRAPH } from '/core/bhubaneswar-graph.js';
 import {
   createMatch,
   getLegalChorMoves,
-  getLegalFakePhotoSpots,
   getLegalPoliceMoves,
   applyChorMove,
   applyPoliceMove,
@@ -12,17 +11,35 @@ import {
 } from '/core/engine.js';
 import { createMap2D } from '/js/map2d.js';
 import { createRoom, joinRoom, connectRoomSocket } from '/js/net.js';
+import { POLICE_SVG, CHOR_SVG, SKYLINE_SVG } from '/js/assets.js';
 
 const screens = {
   home: document.getElementById('screen-home'),
+  create: document.getElementById('screen-create'),
+  join: document.getElementById('screen-join'),
   lobby: document.getElementById('screen-lobby'),
+  role: document.getElementById('screen-role'),
   game: document.getElementById('screen-game'),
   result: document.getElementById('screen-result'),
+  howto: document.getElementById('screen-howto'),
+  settings: document.getElementById('screen-settings'),
 };
 
 function showScreen(name) {
   for (const [k, el] of Object.entries(screens)) {
     el.classList.toggle('active', k === name);
+  }
+}
+
+function showAlert(id, msg) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (!msg) {
+    el.textContent = '';
+    el.classList.add('hidden');
+  } else {
+    el.textContent = msg;
+    el.classList.remove('hidden');
   }
 }
 
@@ -35,21 +52,81 @@ function showBanner(msg, durationMs = 4000) {
   }
 }
 
-// Home mode toggles
-const panelLocal = document.getElementById('panel-local');
-const panelOnline = document.getElementById('panel-online');
-document.getElementById('btn-mode-local').addEventListener('click', () => {
-  panelLocal.classList.remove('hidden');
-  panelOnline.classList.add('hidden');
-});
-document.getElementById('btn-mode-online').addEventListener('click', () => {
-  panelOnline.classList.remove('hidden');
-  panelLocal.classList.add('hidden');
-});
-panelOnline.classList.remove('hidden');
+// Inject skyline art
+document.getElementById('home-skyline').innerHTML = SKYLINE_SVG;
 
-// Shared state
-let mode = 'local'; // 'local' | 'online'
+// Settings & Web Audio chime
+let soundEnabled = true;
+let audioCtx = null;
+function playChime(freq = 520) {
+  if (!soundEnabled) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.12);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.12);
+  } catch {
+    // ignore audio errors
+  }
+}
+
+document.getElementById('btn-toggle-sound').addEventListener('click', (e) => {
+  soundEnabled = !soundEnabled;
+  e.target.textContent = soundEnabled ? '🔊' : '🔇';
+  document.getElementById('set-sound').checked = soundEnabled;
+});
+document.getElementById('set-sound').addEventListener('change', (e) => {
+  soundEnabled = e.target.checked;
+  document.getElementById('btn-toggle-sound').textContent = soundEnabled ? '🔊' : '🔇';
+});
+
+// Navigation
+document.getElementById('btn-play-online').addEventListener('click', () => {
+  showAlert('create-error', '');
+  showScreen('create');
+});
+document.getElementById('btn-nav-create').addEventListener('click', () => {
+  showAlert('create-error', '');
+  showScreen('create');
+});
+document.getElementById('btn-nav-join').addEventListener('click', () => {
+  showAlert('join-error', '');
+  showScreen('join');
+});
+document.getElementById('btn-nav-howto').addEventListener('click', () => showScreen('howto'));
+document.getElementById('btn-open-settings').addEventListener('click', () => showScreen('settings'));
+document.getElementById('btn-nav-local').addEventListener('click', () => {
+  document.getElementById('panel-local').classList.toggle('hidden');
+});
+for (const btn of document.querySelectorAll('.back-home')) {
+  btn.addEventListener('click', () => showScreen('home'));
+}
+
+// Create Room capacity selector
+let selectedCapacity = 4;
+for (const btn of document.querySelectorAll('.cap-btn')) {
+  btn.addEventListener('click', () => {
+    selectedCapacity = Number(btn.dataset.cap);
+    for (const b of document.querySelectorAll('.cap-btn')) {
+      b.classList.toggle('active', b === btn);
+    }
+  });
+}
+
+// Uppercase join code input
+const joinCodeInput = document.getElementById('join-room-code');
+joinCodeInput.addEventListener('input', () => {
+  joinCodeInput.value = joinCodeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+});
+
+// Shared game state
+let mode = 'online'; // 'local' | 'online'
 let localState = null;
 let lastPlayers = null;
 let lastChorIndex = 0;
@@ -63,6 +140,8 @@ let awaitingHandoff = false;
 let session = null; // { roomCode, playerId, token }
 let socket = null;
 let onlineView = null;
+let currentLobby = null;
+let roleRevealedForRound0 = false;
 let pendingFakeSpotId = null;
 
 const spotById = new Map(BHUBANESWAR_GRAPH.spots.map((s) => [s.id, s]));
@@ -71,7 +150,7 @@ function ensureMap() {
   if (!mapBoard) {
     mapBoard = createMap2D('map', BHUBANESWAR_GRAPH, handleSpotClick);
   }
-  setTimeout(() => mapBoard.map.resize(), 50);
+  setTimeout(() => mapBoard.map.resize(), 60);
 }
 
 // ========================
@@ -162,7 +241,7 @@ function onLocalStateChanged() {
 }
 
 // ========================
-// ONLINE ROOMS (M3 / M4)
+// ONLINE ROOMS (M3 / V2)
 // ========================
 function saveSession(s) {
   session = s;
@@ -182,6 +261,24 @@ function clearSession() {
   }
 }
 
+function showRoleReveal(view) {
+  const isChor = view.myRole === 'chor';
+  document.getElementById('reveal-role-title').textContent = isChor ? 'You are the CHOR' : 'You are POLICE';
+  document.getElementById('reveal-avatar').innerHTML = isChor ? CHOR_SVG : POLICE_SVG;
+  document.getElementById('reveal-role-desc').textContent = isChor
+    ? 'Escape across Bhubaneswar for 15 rounds. Police only see your transport type and photo clues!'
+    : 'Work with your Police team to intercept the Chor or block all their legal moves!';
+  showScreen('role');
+}
+
+document.getElementById('btn-confirm-role').addEventListener('click', () => {
+  roleRevealedForRound0 = true;
+  showScreen('game');
+  ensureMap();
+  startTimerLoop();
+  renderCurrentGame();
+});
+
 function connectOnline(s) {
   mode = 'online';
   saveSession(s);
@@ -196,25 +293,39 @@ function connectOnline(s) {
       } else if (status === 'reconnecting') {
         showBanner('Connection lost. Reconnecting...', 0);
       } else if (status === 'replaced') {
-        showBanner('Opened in another tab.', 0);
+        showBanner('Session opened in another tab.', 0);
+      } else if (status === 'expired') {
+        clearSession();
+        showAlert('home-error', 'Room expired or no longer exists.');
+        showScreen('home');
       }
     },
     onMessage(msg) {
       if (msg.type === 'lobby') {
         onlineView = null;
+        roleRevealedForRound0 = false;
+        currentLobby = msg;
         renderLobby(msg);
       } else if (msg.type === 'state') {
+        const prevRound = onlineView?.round;
         onlineView = msg.view;
         if (onlineView.status === 'active') {
-          showScreen('game');
-          ensureMap();
-          startTimerLoop();
-          renderCurrentGame();
+          if (!roleRevealedForRound0 && onlineView.round === 1 && onlineView.chorTransportHistory.length === 0) {
+            playChime(660);
+            showRoleReveal(onlineView);
+          } else {
+            if (prevRound !== onlineView.round) playChime(520);
+            roleRevealedForRound0 = true;
+            showScreen('game');
+            ensureMap();
+            startTimerLoop();
+            renderCurrentGame();
+          }
         } else {
           showResult(onlineView);
         }
       } else if (msg.type === 'error') {
-        showBanner(msg.message || 'Error', 4000);
+        showBanner(msg.message || 'Action rejected', 4000);
       }
     },
   });
@@ -222,61 +333,137 @@ function connectOnline(s) {
 
 function renderLobby(lobby) {
   showScreen('lobby');
+  const cap = lobby.capacity || CONFIG.MAX_PLAYERS;
   document.getElementById('lobby-room-code').textContent = lobby.roomCode;
-  const list = document.getElementById('lobby-player-list');
-  list.innerHTML = '';
+  document.getElementById('lobby-count').textContent = `${lobby.players.length} / ${cap} Players`;
+
+  const slotsEl = document.getElementById('lobby-slots');
+  slotsEl.innerHTML = '';
+  slotsEl.style.gridTemplateColumns = `repeat(${cap}, 1fr)`;
+
   let amHost = false;
-  for (const p of lobby.players) {
-    const li = document.createElement('li');
-    const tags = [];
-    if (p.isHost) tags.push('Host');
-    if (!p.connected) tags.push('Offline');
-    if (p.id === lobby.myPlayerId) {
-      tags.push('You');
-      if (p.isHost) amHost = true;
+  for (let i = 0; i < cap; i++) {
+    const p = lobby.players[i];
+    const card = document.createElement('div');
+    card.className = `slot-card ${p ? 'filled' : ''}`;
+    if (p) {
+      if (p.id === lobby.myPlayerId && p.isHost) amHost = true;
+      const avatar = document.createElement('div');
+      avatar.className = 'slot-avatar';
+      avatar.innerHTML = POLICE_SVG;
+      const nameEl = document.createElement('div');
+      nameEl.className = 'slot-name';
+      nameEl.textContent = p.name;
+      const badgeEl = document.createElement('div');
+      badgeEl.className = 'slot-badge';
+      const tags = [];
+      if (p.isHost) tags.push('👑 Host');
+      if (p.id === lobby.myPlayerId) tags.push('You');
+      if (!p.connected) tags.push('Offline');
+      badgeEl.textContent = tags.join(' • ') || 'Ready';
+      card.append(avatar, nameEl, badgeEl);
+    } else {
+      card.innerHTML = `<div style="font-size:20px;color:var(--muted)">+</div><div class="slot-name" style="color:var(--muted)">Waiting...</div>`;
     }
-    li.textContent = `${p.name}${tags.length ? ` (${tags.join(', ')})` : ''}`;
-    list.appendChild(li);
+    slotsEl.appendChild(card);
   }
+
+  const canStart = lobby.players.length >= CONFIG.MIN_PLAYERS;
   const startBtn = document.getElementById('btn-start-online');
-  if (amHost && lobby.players.length >= CONFIG.MIN_PLAYERS) {
+  const hint = document.getElementById('lobby-hint');
+  const waitMsg = document.getElementById('lobby-wait-msg');
+
+  waitMsg.textContent = canStart ? 'Ready to start!' : 'Waiting for players to join...';
+  if (amHost) {
     startBtn.classList.remove('hidden');
+    startBtn.disabled = !canStart;
+    hint.textContent = canStart ? 'All set! Tap Start Match.' : `Need at least ${CONFIG.MIN_PLAYERS} players to start`;
   } else {
     startBtn.classList.add('hidden');
+    hint.textContent = 'Waiting for host to start the match...';
   }
 }
 
-function showHomeError(msg) {
-  const el = document.getElementById('home-error');
-  if (!msg) {
-    el.classList.add('hidden');
-    el.textContent = '';
-  } else {
-    el.textContent = msg;
-    el.classList.remove('hidden');
-  }
+// Lobby Copy & Share
+function showCopyFeedback(text) {
+  const fb = document.getElementById('copy-feedback');
+  fb.textContent = text;
+  fb.classList.remove('hidden');
+  setTimeout(() => fb.classList.add('hidden'), 2000);
 }
 
-document.getElementById('btn-create-room').addEventListener('click', async () => {
-  showHomeError('');
-  const nickname = document.getElementById('input-nickname').value;
+document.getElementById('btn-copy-code').addEventListener('click', async () => {
+  const code = currentLobby?.roomCode;
+  if (!code) return;
   try {
-    const res = await createRoom(nickname);
-    connectOnline(res);
-  } catch (err) {
-    showHomeError(err.message);
+    await navigator.clipboard.writeText(code);
+    showCopyFeedback(`Copied ${code}!`);
+  } catch {
+    showCopyFeedback(`Code: ${code}`);
   }
 });
 
-document.getElementById('btn-join-room').addEventListener('click', async () => {
-  showHomeError('');
-  const nickname = document.getElementById('input-nickname').value;
-  const code = document.getElementById('input-room-code').value;
+async function shareInvite() {
+  const code = currentLobby?.roomCode;
+  if (!code) return;
+  const inviteUrl = `${location.origin}/?join=${code}`;
+  const text = `Join my CHOR DHARA match in Bhubaneswar! Room Code: ${code} — ${inviteUrl}`;
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: 'CHOR DHARA Invite', text, url: inviteUrl });
+      return;
+    } catch {
+      // fallback to clipboard
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    showCopyFeedback('Invite link copied!');
+  } catch {
+    showCopyFeedback(`Share code: ${code}`);
+  }
+}
+document.getElementById('btn-share-invite').addEventListener('click', shareInvite);
+document.getElementById('btn-invite-friends').addEventListener('click', shareInvite);
+
+// Create & Join submits
+const btnCreateSubmit = document.getElementById('btn-create-submit');
+btnCreateSubmit.addEventListener('click', async () => {
+  showAlert('create-error', '');
+  const nickname = document.getElementById('create-nickname').value;
+  const isPrivate = document.getElementById('create-private').checked;
+  btnCreateSubmit.disabled = true;
+  btnCreateSubmit.textContent = 'Creating...';
+  try {
+    const res = await createRoom(nickname, { capacity: selectedCapacity, isPrivate });
+    connectOnline(res);
+  } catch (err) {
+    showAlert('create-error', err.message);
+  } finally {
+    btnCreateSubmit.disabled = false;
+    btnCreateSubmit.textContent = 'Create Room';
+  }
+});
+
+const btnJoinSubmit = document.getElementById('btn-join-submit');
+btnJoinSubmit.addEventListener('click', async () => {
+  showAlert('join-error', '');
+  const nickname = document.getElementById('join-nickname').value;
+  const code = joinCodeInput.value.trim().toUpperCase();
+  if (code.length !== CONFIG.ROOM_CODE_LENGTH) {
+    showAlert('join-error', 'Invalid code: must be 6 characters.');
+    return;
+  }
+  btnJoinSubmit.disabled = true;
+  btnJoinSubmit.textContent = 'Joining...';
   try {
     const res = await joinRoom(code, nickname);
     connectOnline(res);
   } catch (err) {
-    showHomeError(err.message);
+    showAlert('join-error', err.message);
+  } finally {
+    btnJoinSubmit.disabled = false;
+    btnJoinSubmit.textContent = 'Join Room';
   }
 });
 
@@ -285,6 +472,7 @@ document.getElementById('btn-start-online').addEventListener('click', () => {
 });
 
 document.getElementById('btn-leave-lobby').addEventListener('click', () => {
+  socket?.send({ type: 'room:leave' });
   socket?.close();
   socket = null;
   clearSession();
@@ -315,9 +503,9 @@ function renderCurrentGame() {
   roleBadge.className = `role-badge ${isChor ? 'chor' : 'police'}`;
 
   const tickets = isChor ? view.tickets.chor : view.tickets.police;
-  document.getElementById('hud-tickets').textContent = `Auto: ${tickets.auto} | Bus: ${tickets.bus}`;
+  document.getElementById('chip-auto').textContent = `AUTO ${tickets.auto}`;
+  document.getElementById('chip-bus').textContent = `BUS ${tickets.bus}`;
 
-  // Photo button visibility (M4)
   const photoBtn = document.getElementById('btn-view-photo');
   if (mode === 'online' && view.photoRoundsAvailable && view.photoRoundsAvailable.length > 0) {
     photoBtn.classList.remove('hidden');
@@ -335,21 +523,13 @@ function renderCurrentGame() {
     document.getElementById('action-hint').textContent =
       'Tap a green spot on the map (or below) to move:';
 
-    // Fake photo selector on photo rounds (if unused)
-    if (
-      mode === 'online' &&
-      CONFIG.PHOTO_ROUNDS.includes(view.round) &&
-      !view.fakePhotoUsed
-    ) {
+    if (mode === 'online' && CONFIG.PHOTO_ROUNDS.includes(view.round) && !view.fakePhotoUsed) {
       const fakeSelect = document.createElement('select');
       fakeSelect.id = 'fake-photo-select';
-      fakeSelect.style.minHeight = '38px';
-      fakeSelect.style.marginBottom = '4px';
       const optNone = document.createElement('option');
       optNone.value = '';
       optNone.textContent = 'Photo Round: Send REAL photo (or pick Fake Spot)';
       fakeSelect.appendChild(optNone);
-      // Populate with all non-police spots; validated against chosen destination
       const policeSpots = new Set(view.policePieces.map((p) => p.spotId));
       for (const s of BHUBANESWAR_GRAPH.spots) {
         if (policeSpots.has(s.id)) continue;
@@ -431,6 +611,7 @@ function handleSpotClick(spotId) {
 }
 
 function executeChorMove(move) {
+  playChime(580);
   const moveId = `mv_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const fakeSpotId = pendingFakeSpotId || null;
   const fakePhoto = Boolean(fakeSpotId);
@@ -459,6 +640,7 @@ function executeChorMove(move) {
 }
 
 function executePoliceMove(pieceId, move) {
+  playChime(500);
   const moveId = `mv_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   if (mode === 'local') {
     ({ state: localState } = applyPoliceMove(localState, BHUBANESWAR_GRAPH, {
@@ -485,16 +667,24 @@ function showResult(view) {
   showScreen('result');
   const title = document.getElementById('result-title');
   const sub = document.getElementById('result-subtitle');
+  const avatar = document.getElementById('result-avatar');
+
   if (view.status === 'cancelled') {
     title.textContent = 'Match Cancelled';
     sub.textContent = view.cancelReason || 'Match ended early without a winner.';
+    avatar.innerHTML = '';
   } else {
     title.textContent = view.winner === 'police' ? 'Police Win!' : 'Chor Wins!';
     sub.textContent =
       view.winner === 'police'
         ? `Caught or trapped in Round ${view.round}!`
         : `Survived all ${CONFIG.MAX_ROUNDS} rounds!`;
+    avatar.innerHTML = view.winner === 'police' ? POLICE_SVG : CHOR_SVG;
   }
+
+  document.getElementById('stat-rounds').textContent = String(view.round);
+  document.getElementById('stat-role').textContent = view.myRole === 'chor' ? 'Chor' : 'Police';
+  document.getElementById('stat-players').textContent = String((view.players || []).length);
 
   const list = document.getElementById('result-route-list');
   list.innerHTML = '';
@@ -509,7 +699,7 @@ function showResult(view) {
   }
 }
 
-// Photo modal (M4)
+// Photo & Log modals
 document.getElementById('btn-view-photo').addEventListener('click', () => {
   const view = getActiveView();
   if (!view?.photoRoundsAvailable?.length || !session) return;
@@ -523,7 +713,6 @@ document.getElementById('btn-close-photo').addEventListener('click', () => {
   document.getElementById('photo-modal').classList.add('hidden');
 });
 
-// Log modal
 document.getElementById('btn-view-log').addEventListener('click', () => {
   const list = document.getElementById('log-list');
   list.innerHTML = '';
@@ -555,6 +744,7 @@ document.getElementById('btn-rematch').addEventListener('click', () => {
   if (mode === 'local' && lastPlayers) {
     startLocalMatch(lastPlayers.length, (lastChorIndex + 1) % lastPlayers.length);
   } else if (mode === 'online') {
+    roleRevealedForRound0 = false;
     socket?.send({ type: 'rematch' });
   }
 });
@@ -568,7 +758,7 @@ document.getElementById('btn-home').addEventListener('click', () => {
   showScreen('home');
 });
 
-// 3D / Camera / Quality controls (M5)
+// Map & 3D controls
 document.getElementById('btn-toggle-3d').addEventListener('click', (e) => {
   if (!mapBoard) return;
   const topDown = mapBoard.toggleTopDown();
@@ -585,3 +775,29 @@ document.getElementById('btn-low-quality').addEventListener('click', (e) => {
   const low = mapBoard.toggleLowQuality();
   e.target.textContent = low ? 'LQ' : 'HQ';
 });
+
+document.getElementById('btn-zoom-in').addEventListener('click', () => mapBoard?.map?.zoomIn());
+document.getElementById('btn-zoom-out').addEventListener('click', () => mapBoard?.map?.zoomOut());
+document.getElementById('btn-recenter').addEventListener('click', () => {
+  mapBoard?.map?.easeTo({ center: [85.833, 20.274], zoom: 13.0, pitch: 50, bearing: -15 });
+});
+
+// URL invite (?join=XXXXXX) or sessionStorage auto-rejoin
+const params = new URLSearchParams(location.search);
+const joinParam = params.get('join');
+if (joinParam) {
+  joinCodeInput.value = joinParam.toUpperCase().slice(0, 6);
+  showScreen('join');
+} else {
+  try {
+    const saved = sessionStorage.getItem('chor_dhara_session');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (parsed?.roomCode && parsed?.token) {
+        connectOnline(parsed);
+      }
+    }
+  } catch {
+    // ignore
+  }
+}

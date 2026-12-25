@@ -1,10 +1,10 @@
 // Network client for CHOR DHARA (REST + WebSocket with auto-reconnect).
 
-export async function createRoom(nickname) {
+export async function createRoom(nickname, { capacity = 4, isPrivate = true } = {}) {
   const res = await fetch('/api/rooms', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ nickname }),
+    body: JSON.stringify({ nickname, capacity, isPrivate }),
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'Failed to create room');
@@ -48,9 +48,13 @@ export function connectRoomSocket({ roomCode, token, onMessage, onStatus }) {
     });
 
     ws.addEventListener('close', (ev) => {
-      if (closedByUser) return;
+      if (closedByUser || ev.reason === 'left_room') return;
       if (ev.code === 1000 && ev.reason === 'replaced_by_reconnect') {
         onStatus?.('replaced');
+        return;
+      }
+      if (ev.code === 1008 || ev.code === 4401 || ev.code === 4404) {
+        onStatus?.('expired');
         return;
       }
       onStatus?.('reconnecting');
