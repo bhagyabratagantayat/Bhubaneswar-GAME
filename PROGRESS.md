@@ -8,9 +8,10 @@
 - [M4] Added `scripts/import-photos.mjs` (EXIF/GPS strip + <200 KB JPEG compression) and verified private photo auth (`401`/`403` on unauthorized/early requests, `200` with `Cache-Control: private, no-store` and `DEMO PHOTO` card on authorized round 3+ requests).
 - [M5] Built stylised night/dusk 3D city (`public/js/city3d.js`, `public/js/map2d.js`) using MapLibre `fill-extrusion` OSM buildings + Three.js (`0.170.0`) custom layer with street lamps, instanced trees, animated low-poly Police/Chor characters & Auto/Bus vehicles, `Me` follow-piece, `2D`/`3D` top-down toggle, and `HQ`/`LQ` quality toggle. Verified at 375 px and 1280 px with 0 console errors.
 - [M6] Added `GET /api/history` D1 endpoint, non-blocking home error banner, and passed M6 E2E suite (3P match persisted to D1 with 45 moves, rematch rotated Chor from P1 to P2).
+- [M7] Passed 50-room concurrent local load test (`50/50` rooms completed Round 1 in 2.72s with 0 errors), added `README.md` with run & deploy steps.
 
 ## Next
-- [M7] Run 50-room concurrent load test against `wrangler dev`, write `README.md` with run & deploy steps, and run final verification.
+- Owner review of `OWNER_TODO.md` (supply real Bhubaneswar spot photos via `scripts/import-photos.mjs`, real-device Android playtest, and Cloudflare deploy when ready).
 
 ## Decisions
 - Use `vitest` (3.2.4) for unit and simulation tests.
@@ -20,4 +21,4 @@
 - Use `channel: 'msedge'` in Playwright verification scripts on this Windows machine.
 
 ## Known Bugs
-- None.
+- Idle headless SwiftShader (CPU-emulated WebGL) measured 5 FPS because MapLibre repaints on demand; real-device Android GPU performance and fun-factor cannot be verified by automated tests (noted in `OWNER_TODO.md`).
