@@ -1,0 +1,164 @@
+/**
+ * Multi-touch mobile virtual joystick + action buttons + desktop WASD/mouse fallback.
+ */
+export function createInputController({
+  joystickZone,
+  joystickKnob,
+  cameraDragZone,
+  buttons,
+}) {
+  const state = {
+    moveX: 0,
+    moveZ: 0,
+    yawDelta: 0,
+    pitchDelta: 0,
+    jump: false,
+    sprint: false,
+    crouch: false,
+    slide: false,
+    capture: false,
+  };
+
+  // Keyboard state
+  const keys = new Set();
+  window.addEventListener('keydown', (e) => {
+    keys.add(e.code);
+    if (e.code === 'Space') state.jump = true;
+    if (e.code === 'KeyX' || e.code === 'ControlLeft') state.slide = true;
+    if (e.code === 'KeyE') state.capture = true;
+    if (e.code === 'KeyC') state.crouch = !state.crouch;
+  });
+  window.addEventListener('keyup', (e) => {
+    keys.delete(e.code);
+  });
+
+  // Virtual joystick (left thumb)
+  let joyPointerId = null;
+  let joyCenter = { x: 0, y: 0 };
+  const maxRadius = 42;
+
+  joystickZone.addEventListener('pointerdown', (e) => {
+    if (joyPointerId !== null) return;
+    joyPointerId = e.pointerId;
+    joystickZone.setPointerCapture(e.pointerId);
+    const rect = joystickZone.getBoundingClientRect();
+    joyCenter = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    updateJoystick(e.clientX, e.clientY);
+  });
+
+  joystickZone.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== joyPointerId) return;
+    updateJoystick(e.clientX, e.clientY);
+  });
+
+  function resetJoystick(e) {
+    if (e.pointerId !== joyPointerId) return;
+    joyPointerId = null;
+    state.moveX = 0;
+    state.moveZ = 0;
+    joystickKnob.style.transform = 'translate(0px, 0px)';
+  }
+  joystickZone.addEventListener('pointerup', resetJoystick);
+  joystickZone.addEventListener('pointercancel', resetJoystick);
+
+  function updateJoystick(cx, cy) {
+    const dx = cx - joyCenter.x;
+    const dy = cy - joyCenter.y;
+    const dist = Math.hypot(dx, dy);
+    const clamped = Math.min(dist, maxRadius);
+    const angle = Math.atan2(dy, dx);
+    const kx = Math.cos(angle) * clamped;
+    const ky = Math.sin(angle) * clamped;
+    joystickKnob.style.transform = `translate(${kx}px, ${ky}px)`;
+    state.moveX = kx / maxRadius;
+    state.moveZ = ky / maxRadius;
+  }
+
+  // Camera drag zone (right side touch + desktop mouse drag)
+  let camPointerId = null;
+  let lastCam = { x: 0, y: 0 };
+  cameraDragZone.addEventListener('pointerdown', (e) => {
+    if (camPointerId !== null) return;
+    camPointerId = e.pointerId;
+    lastCam = { x: e.clientX, y: e.clientY };
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== camPointerId) return;
+    state.yawDelta -= (e.clientX - lastCam.x) * 0.0055;
+    state.pitchDelta -= (e.clientY - lastCam.y) * 0.004;
+    lastCam = { x: e.clientX, y: e.clientY };
+  });
+  window.addEventListener('pointerup', (e) => {
+    if (e.pointerId === camPointerId) camPointerId = null;
+  });
+
+  // Action buttons
+  buttons.jump?.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    state.jump = true;
+  });
+  buttons.sprint?.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    state.sprint = !state.sprint;
+    buttons.sprint.classList.toggle('active', state.sprint);
+  });
+  buttons.crouch?.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    state.crouch = !state.crouch;
+    buttons.crouch.classList.toggle('active', state.crouch);
+  });
+  buttons.slide?.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    state.slide = true;
+  });
+  buttons.capture?.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    state.capture = true;
+  });
+
+  function sample(cameraYaw) {
+    let kx = 0;
+    let kz = 0;
+    if (keys.has('KeyW') || keys.has('ArrowUp')) kz -= 1;
+    if (keys.has('KeyS') || keys.has('ArrowDown')) kz += 1;
+    if (keys.has('KeyA') || keys.has('ArrowLeft')) kx -= 1;
+    if (keys.has('KeyD') || keys.has('ArrowRight')) kx += 1;
+
+    const rawX = Math.abs(state.moveX) > 0.05 ? state.moveX : kx;
+    const rawZ = Math.abs(state.moveZ) > 0.05 ? state.moveZ : kz;
+    const mag = Math.hypot(rawX, rawZ);
+    const nx = mag > 1 ? rawX / mag : rawX;
+    const nz = mag > 1 ? rawZ / mag : rawZ;
+
+    // Camera-relative world movement
+    const sin = Math.sin(cameraYaw);
+    const cos = Math.cos(cameraYaw);
+    const worldX = nx * cos + nz * sin;
+    const worldZ = -nx * sin + nz * cos;
+
+    const sprintActive = state.sprint || keys.has('ShiftLeft') || keys.has('ShiftRight');
+
+    const snapshot = {
+      moveX: Number(worldX.toFixed(3)),
+      moveZ: Number(worldZ.toFixed(3)),
+      yawDelta: state.yawDelta,
+      pitchDelta: state.pitchDelta,
+      jump: state.jump,
+      sprint: sprintActive,
+      crouch: state.crouch,
+      slide: state.slide,
+      capture: state.capture,
+    };
+
+    // Consume one-shot triggers
+    state.yawDelta = 0;
+    state.pitchDelta = 0;
+    state.jump = false;
+    state.slide = false;
+    state.capture = false;
+
+    return snapshot;
+  }
+
+  return { sample };
+}

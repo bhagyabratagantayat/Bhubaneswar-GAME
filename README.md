@@ -1,81 +1,60 @@
-# CHOR DHARA — Bhubaneswar
+# CHOR DHARA V3 — Bhubaneswar 3D City Chase
 
-Mobile-first asymmetric hide-and-seek web game (1 Chor vs Police, 2–4 players, 15 rounds) on a 30-spot map of Bhubaneswar.
+Real-time third-person 3D multiplayer chase game (1 Chor vs 1–3 Police, 2–4 human players) for mobile browsers, desktop browsers, and Android APK (Capacitor).
 
 ## Prerequisites
-- Node.js 20+
-- npm 10+
-- Microsoft Edge or Chromium (for Playwright browser/image scripts)
+- Node.js `20+` (tested on `v26.4.0`)
+- npm `10+` (tested on `11.17.0`)
+- Android Studio / JDK 21+ & Android SDK (for building the Capacitor Android APK)
+- Optional: MySQL 8 (for durable match summaries via `DATABASE_URL`)
 
-## Local Setup & Run
-1. Install dependencies:
+## Installation & Local Run
+1. Install frontend/Capacitor and Colyseus server dependencies:
    ```bash
    npm install
+   cd server && npm install && cd ..
    ```
-2. Sync `src/core/` to `public/core/` and apply local D1 database migrations:
+2. Start the Node.js + Colyseus authoritative server (port `2567`):
    ```bash
-   npm run sync:core
-   npm run db:migrate:local
+   npm run server
    ```
-3. Start the local Cloudflare Worker + Durable Objects + D1 dev server:
+3. In a second terminal, start the Vite frontend dev server (port `5173`):
    ```bash
    npm run dev
    ```
-   Open `http://127.0.0.1:8787` in your browser (or multiple tabs/devices on localhost).
+4. Open `http://127.0.0.1:5173` on desktop or `http://<YOUR-PC-IPV4>:5173` on phones over the same Wi-Fi.
 
-## Testing & Verification
-- **Unit & 1,000-match simulation tests (`M0`/`M1`)**:
+## Production Browser Build & Tests
+- **Unit & Simulation Tests** (`vitest`):
   ```bash
   npm test
   ```
-- **2D Pass-and-Play browser verification (`M2`, 2/3/4 players at 375 px)**:
+- **2P / 3P / 4P Online E2E + 3D FPS + Mobile/Desktop Screenshots** (`playwright`):
   ```bash
-  node scripts/verify-m2.mjs
+  node scripts/verify-v3.mjs
   ```
-- **Multiplayer Durable Object, leak, duplicate/late-move & 4-context match (`M3`)**:
+- **Vite Production Build** (`dist/`):
   ```bash
-  node scripts/verify-m3.mjs
-  ```
-- **Private photo auth & DEMO card verification (`M4`)**:
-  ```bash
-  node scripts/verify-m4.mjs
-  ```
-- **3D city visual & FPS verification (`M5`, 375 px & 1280 px)**:
-  ```bash
-  node scripts/verify-m5.mjs
-  ```
-- **D1 history & Rematch Chor rotation E2E (`M6`)**:
-  ```bash
-  node scripts/verify-m6.mjs
-  ```
-- **50-room concurrent load test (`M7`)**:
-  ```bash
-  node scripts/load-test-50-rooms.mjs
+  npm run build
   ```
 
-## Importing Real Spot Photos
-Until real photos are supplied, the server serves clearly labeled `DEMO PHOTO` SVG cards. To strip EXIF/GPS metadata and compress real photos under 200 KB:
-```bash
-node scripts/import-photos.mjs <input_dir> <output_dir>
-```
-
-## Deploying to Cloudflare
-1. Create a production D1 database:
+## Android APK (Capacitor)
+1. Set `VITE_SERVER_URL=https://<your-node-server>` in `.env.local` for remote/production builds (or `http://<PC-IP>:2567` for local Wi-Fi testing).
+2. Build web assets and sync Capacitor:
    ```bash
-   npx wrangler d1 create chor_dhara_db
+   npm run build
+   npx cap sync android
    ```
-2. Update `database_id` in `wrangler.jsonc` with the returned ID.
-3. Apply migrations to remote D1:
-   ```bash
-   npx wrangler d1 migrations apply chor_dhara_db --remote
-   ```
-4. Sync core modules and deploy:
-   ```bash
-   npm run sync:core
-   npx wrangler deploy
+3. Build the debug APK (`android/app/build/outputs/apk/debug/app-debug.apk`):
+   ```powershell
+   cd android
+   $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+   $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+   .\gradlew.bat assembleDebug
    ```
 
-## Attribution & Notes
-- Map data &copy; OpenStreetMap contributors; vector tiles by OpenFreeMap.
-- 30 Bhubaneswar spot coordinates and source IDs are taken from OpenStreetMap.
-- Walk, Auto, and Bus edges are game design, not real transit routes.
+## Optional MySQL 8 Setup
+Apply [migrations/0002_v3_mysql.sql](migrations/0002_v3_mysql.sql) to your personal MySQL 8 database and set `DATABASE_URL` in `.env` (see `.env.example`). Without `DATABASE_URL`, the Colyseus server runs cleanly with in-memory match state.
+
+## Hosting Portability
+Frontend (`dist/`) and multiplayer backend (`server/`) are completely decoupled and provider-neutral. Deploy `dist/` to any static host and `server/` to any managed Node.js host supporting persistent WebSockets.

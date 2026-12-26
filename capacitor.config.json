@@ -1,0 +1,9 @@
+{
+  "appId": "com.chordhara.game",
+  "appName": "CHOR DHARA",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  }
+}

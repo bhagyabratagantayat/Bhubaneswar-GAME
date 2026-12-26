@@ -1,0 +1,538 @@
+import { POLICE_SVG, CHOR_SVG, SKYLINE_SVG } from '../../public/js/assets.js';
+import { GAME_CONFIG } from '../game/config/game-config.js';
+import { LEVEL_DATA } from '../game/level/bhubaneswar-level.js';
+import { createInputController } from '../game/input/controls.js';
+import { createGameClient } from '../game/engine/game-client.js';
+import { createV3Room, joinV3Room, connectSeat, reconnectRoom } from '../network/colyseus-client.js';
+import { createPlatformAdapter } from './platform.js';
+
+const screens = {
+  home: document.getElementById('screen-home'),
+  create: document.getElementById('screen-create'),
+  join: document.getElementById('screen-join'),
+  lobby: document.getElementById('screen-lobby'),
+  role: document.getElementById('screen-role'),
+  game: document.getElementById('screen-game'),
+  result: document.getElementById('screen-result'),
+  howto: document.getElementById('screen-howto'),
+  settings: document.getElementById('screen-settings'),
+};
+
+let currentScreen = 'home';
+let previousScreen = 'home';
+
+function showScreen(name) {
+  previousScreen = currentScreen;
+  currentScreen = name;
+  for (const [k, el] of Object.entries(screens)) {
+    el.classList.toggle('active', k === name);
+  }
+}
+
+function showAlert(id, msg) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (!msg) {
+    el.textContent = '';
+    el.classList.add('hidden');
+  } else {
+    el.textContent = msg;
+    el.classList.remove('hidden');
+  }
+}
+
+function showBanner(msg, durationMs = 3500) {
+  const el = document.getElementById('status-banner');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  if (durationMs > 0) setTimeout(() => el.classList.add('hidden'), durationMs);
+}
+
+function formatTimer(sec) {
+  const s = Math.max(0, Math.ceil(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
+// Skyline SVG
+document.getElementById('home-skyline').innerHTML = SKYLINE_SVG;
+
+// Audio
+let soundEnabled = true;
+let audioCtx = null;
+function playChime(freq = 560) {
+  if (!soundEnabled) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.14);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.14);
+  } catch {
+    // ignore
+  }
+}
+
+// Platform adapter (Browser + Capacitor Android)
+const platform = createPlatformAdapter({
+  onBackButton() {
+    if (currentScreen === 'game') {
+      document.getElementById('pause-modal').classList.toggle('hidden');
+    } else if (currentScreen !== 'home' && currentScreen !== 'lobby') {
+      showScreen('home');
+    }
+  },
+  onPause() {
+    if (currentScreen === 'game') {
+      document.getElementById('pause-modal').classList.remove('hidden');
+    }
+  },
+});
+
+// Sound & Settings
+document.getElementById('btn-toggle-sound').addEventListener('click', (e) => {
+  soundEnabled = !soundEnabled;
+  e.target.textContent = soundEnabled ? '🔊' : '🔇';
+  document.getElementById('set-sound').checked = soundEnabled;
+});
+document.getElementById('set-sound').addEventListener('change', (e) => {
+  soundEnabled = e.target.checked;
+  document.getElementById('btn-toggle-sound').textContent = soundEnabled ? '🔊' : '🔇';
+});
+document.getElementById('set-quality').addEventListener('change', (e) => {
+  gameClient?.setQualityPreset(e.target.value);
+});
+document.getElementById('btn-settings-back').addEventListener('click', () => {
+  showScreen(previousScreen === 'game' ? 'game' : 'home');
+});
+
+// Navigation
+document.getElementById('btn-play-online').addEventListener('click', () => {
+  showAlert('create-error', '');
+  showScreen('create');
+});
+document.getElementById('btn-nav-create').addEventListener('click', () => {
+  showAlert('create-error', '');
+  showScreen('create');
+});
+document.getElementById('btn-nav-join').addEventListener('click', () => {
+  showAlert('join-error', '');
+  showScreen('join');
+});
+document.getElementById('btn-nav-howto').addEventListener('click', () => showScreen('howto'));
+document.getElementById('btn-open-settings').addEventListener('click', () => showScreen('settings'));
+for (const btn of document.querySelectorAll('.back-home')) {
+  btn.addEventListener('click', () => showScreen('home'));
+}
+
+// Capacity pills
+let selectedCapacity = 4;
+for (const btn of document.querySelectorAll('.cap-btn')) {
+  btn.addEventListener('click', () => {
+    selectedCapacity = Number(btn.dataset.cap);
+    for (const b of document.querySelectorAll('.cap-btn')) b.classList.toggle('active', b === btn);
+  });
+}
+
+const joinCodeInput = document.getElementById('join-room-code');
+joinCodeInput.addEventListener('input', () => {
+  joinCodeInput.value = joinCodeInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+});
+
+// 3D Input & Engine initialization
+const inputController = createInputController({
+  joystickZone: document.getElementById('joystick-zone'),
+  joystickKnob: document.getElementById('joystick-knob'),
+  cameraDragZone: document.getElementById('camera-drag-zone'),
+  buttons: {
+    jump: document.getElementById('btn-jump'),
+    sprint: document.getElementById('btn-sprint'),
+    crouch: document.getElementById('btn-crouch'),
+    slide: document.getElementById('btn-slide'),
+    capture: document.getElementById('btn-capture'),
+  },
+});
+
+let gameClient = null;
+let currentRoom = null;
+let myRole = 'police';
+let pendingSpawn = null;
+let lastMatchId = null;
+
+async function ensureGameClient() {
+  if (gameClient) return gameClient;
+  gameClient = await createGameClient({
+    canvasContainer: document.getElementById('canvas-container'),
+    inputController,
+    onSendInput(input) {
+      currentRoom?.send('player:input', input);
+    },
+    onHudUpdate(info) {
+      document.getElementById('stamina-fill').style.width = `${Math.round(info.stamina)}%`;
+      document.getElementById('hud-fps').textContent = `${info.fps} FPS`;
+      if (info.timeRemaining !== undefined) {
+        document.getElementById('hud-timer').textContent = formatTimer(info.timeRemaining);
+      }
+      if (info.canCapture !== undefined) {
+        document.getElementById('btn-capture').classList.toggle('hidden', myRole !== 'police');
+      }
+    },
+    onLocalResult(res) {
+      showResult({
+        winner: res.winner,
+        endReason: res.reason,
+        timeRemaining: res.timeRemaining,
+        playerCount: 2,
+      });
+    },
+  });
+  gameClient.setQualityPreset(document.getElementById('set-quality').value);
+  return gameClient;
+}
+
+// Practice (BOT) offline mode (M1/M2 QA)
+document.getElementById('btn-start-solo-bot').addEventListener('click', async () => {
+  currentRoom = null;
+  myRole = 'police';
+  showScreen('game');
+  const client = await ensureGameClient();
+  document.getElementById('hud-role-badge').textContent = 'POLICE (BOT QA)';
+  document.getElementById('hud-role-badge').className = 'role-badge police';
+  document.getElementById('btn-capture').classList.remove('hidden');
+  client.startMatch({
+    role: 'police',
+    spawn: LEVEL_DATA.spawns.police[0],
+    sessionId: 'local',
+    isLocalBotMode: true,
+  });
+});
+
+// ========================
+// COLYSEUS ROOM LIFECYCLE
+// ========================
+function saveReconnectionToken(token) {
+  try {
+    sessionStorage.setItem('chor_dhara_v3_recon', token);
+  } catch {
+    // ignore
+  }
+}
+
+function clearReconnectionToken() {
+  try {
+    sessionStorage.removeItem('chor_dhara_v3_recon');
+  } catch {
+    // ignore
+  }
+}
+
+function attachRoomListeners(room) {
+  currentRoom = room;
+  saveReconnectionToken(room.reconnectionToken);
+
+  room.onMessage('role:assigned', ({ role, spawn, matchId }) => {
+    myRole = role;
+    pendingSpawn = spawn;
+    if (lastMatchId !== matchId) {
+      lastMatchId = matchId;
+      playChime(660);
+      document.getElementById('reveal-role-title').textContent =
+        role === 'chor' ? 'You are the CHOR' : 'You are POLICE';
+      document.getElementById('reveal-avatar').innerHTML = role === 'chor' ? CHOR_SVG : POLICE_SVG;
+      document.getElementById('reveal-role-desc').textContent =
+        role === 'chor'
+          ? 'Escape through the Bhubaneswar streets! Survive 5 minutes without getting caught.'
+          : 'Hunt down the Chor! Get within 2.35m with clear line-of-sight and tap CAPTURE.';
+      showScreen('role');
+    }
+  });
+
+  room.onMessage('self:state', (s) => {
+    gameClient?.applyServerSelfState(s);
+  });
+
+  room.onMessage('chor:sight', (data) => {
+    gameClient?.applyChorSight(data);
+  });
+
+  room.onMessage('capture:rejected', ({ reason }) => {
+    showBanner(`Capture failed: ${reason.replace(/_/g, ' ')}`, 1500);
+  });
+
+  room.onMessage('error', ({ message }) => {
+    showBanner(message || 'Server error', 3000);
+  });
+
+  room.onStateChange((state) => {
+    if (state.status === 'waiting') {
+      renderLobby(state, room.sessionId);
+    } else if (state.status === 'active') {
+      document.getElementById('hud-timer').textContent = formatTimer(state.timeRemaining);
+      gameClient?.syncRemotePlayers(state.players);
+    } else if (state.status === 'completed' || state.status === 'cancelled') {
+      gameClient?.stop();
+      clearReconnectionToken();
+      showResult({
+        winner: state.winner,
+        endReason: state.endReason,
+        timeRemaining: state.timeRemaining,
+        playerCount: state.players.size,
+      });
+    }
+  });
+
+  room.onLeave((code) => {
+    if (code === 1000) return;
+    showBanner('Disconnected from server...', 0);
+  });
+}
+
+document.getElementById('btn-confirm-role').addEventListener('click', async () => {
+  showScreen('game');
+  const client = await ensureGameClient();
+  document.getElementById('hud-role-badge').textContent = myRole === 'chor' ? 'CHOR' : 'POLICE';
+  document.getElementById('hud-role-badge').className = `role-badge ${myRole}`;
+  document.getElementById('btn-capture').classList.toggle('hidden', myRole !== 'police');
+  client.startMatch({
+    role: myRole,
+    spawn: pendingSpawn || LEVEL_DATA.spawns.police[0],
+    sessionId: currentRoom?.sessionId,
+    isLocalBotMode: false,
+  });
+});
+
+function renderLobby(state, mySid) {
+  showScreen('lobby');
+  document.getElementById('lobby-room-code').textContent = state.roomCode;
+  document.getElementById('lobby-count').textContent = `${state.players.size} / ${state.capacity} Players`;
+
+  const slotsEl = document.getElementById('lobby-slots');
+  slotsEl.innerHTML = '';
+  slotsEl.style.gridTemplateColumns = `repeat(${state.capacity}, 1fr)`;
+
+  const playersArr = [];
+  state.players.forEach((p, sid) => playersArr.push({ ...p, sid }));
+
+  for (let i = 0; i < state.capacity; i++) {
+    const p = playersArr[i];
+    const card = document.createElement('div');
+    card.className = `slot-card ${p ? 'filled' : ''}`;
+    if (p) {
+      const avatar = document.createElement('div');
+      avatar.className = 'slot-avatar';
+      avatar.innerHTML = POLICE_SVG;
+      const nameEl = document.createElement('div');
+      nameEl.className = 'slot-name';
+      nameEl.textContent = p.nickname;
+      const badgeEl = document.createElement('div');
+      badgeEl.className = 'slot-badge';
+      const tags = [];
+      if (p.isHost) tags.push('👑 Host');
+      if (p.sid === mySid) tags.push('You');
+      if (!p.connected) tags.push('Offline');
+      badgeEl.textContent = tags.join(' • ') || 'Ready';
+      card.append(avatar, nameEl, badgeEl);
+    } else {
+      card.innerHTML = `<div style="font-size:20px;color:var(--muted)">+</div><div class="slot-name" style="color:var(--muted)">Waiting...</div>`;
+    }
+    slotsEl.appendChild(card);
+  }
+
+  const amHost = state.hostSessionId === mySid;
+  const canStart = state.players.size >= GAME_CONFIG.MIN_PLAYERS;
+  const startBtn = document.getElementById('btn-start-online');
+  const hint = document.getElementById('lobby-hint');
+  document.getElementById('lobby-wait-msg').textContent = canStart ? 'Ready to start!' : 'Waiting for players...';
+
+  if (amHost) {
+    startBtn.classList.remove('hidden');
+    startBtn.disabled = !canStart;
+    hint.textContent = canStart ? 'Tap Start Match to begin 3D chase!' : `Need at least ${GAME_CONFIG.MIN_PLAYERS} players`;
+  } else {
+    startBtn.classList.add('hidden');
+    hint.textContent = 'Waiting for host to start the match...';
+  }
+}
+
+// Create & Join
+const btnCreate = document.getElementById('btn-create-submit');
+btnCreate.addEventListener('click', async () => {
+  showAlert('create-error', '');
+  btnCreate.disabled = true;
+  btnCreate.textContent = 'Creating...';
+  try {
+    const res = await createV3Room({
+      nickname: document.getElementById('create-nickname').value,
+      capacity: selectedCapacity,
+      isPrivate: document.getElementById('create-private').checked,
+    });
+    const room = await connectSeat(res.seatReservation);
+    attachRoomListeners(room);
+  } catch (err) {
+    showAlert('create-error', err.message);
+  } finally {
+    btnCreate.disabled = false;
+    btnCreate.textContent = 'Create Room';
+  }
+});
+
+const btnJoin = document.getElementById('btn-join-submit');
+btnJoin.addEventListener('click', async () => {
+  showAlert('join-error', '');
+  const code = joinCodeInput.value.trim().toUpperCase();
+  if (code.length !== GAME_CONFIG.ROOM_CODE_LENGTH) {
+    showAlert('join-error', 'Invalid code: must be 6 characters.');
+    return;
+  }
+  btnJoin.disabled = true;
+  btnJoin.textContent = 'Joining...';
+  try {
+    const res = await joinV3Room({
+      roomCode: code,
+      nickname: document.getElementById('join-nickname').value,
+    });
+    const room = await connectSeat(res.seatReservation);
+    attachRoomListeners(room);
+  } catch (err) {
+    showAlert('join-error', err.message);
+  } finally {
+    btnJoin.disabled = false;
+    btnJoin.textContent = 'Join Room';
+  }
+});
+
+// Lobby controls
+function showCopyFeedback(msg) {
+  const el = document.getElementById('copy-feedback');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  setTimeout(() => el.classList.add('hidden'), 2000);
+}
+
+document.getElementById('btn-copy-code').addEventListener('click', async () => {
+  const code = currentRoom?.state?.roomCode;
+  if (!code) return;
+  try {
+    await navigator.clipboard.writeText(code);
+    showCopyFeedback(`Copied ${code}!`);
+  } catch {
+    showCopyFeedback(`Code: ${code}`);
+  }
+});
+
+async function shareInvite() {
+  const code = currentRoom?.state?.roomCode;
+  if (!code) return;
+  const url = `${location.origin}/?join=${code}`;
+  const text = `Join my CHOR DHARA 3D match! Code: ${code} — ${url}`;
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: 'CHOR DHARA V3', text, url });
+      return;
+    } catch {
+      // fallback
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    showCopyFeedback('Invite copied!');
+  } catch {
+    showCopyFeedback(`Code: ${code}`);
+  }
+}
+document.getElementById('btn-share-invite').addEventListener('click', shareInvite);
+document.getElementById('btn-invite-friends').addEventListener('click', shareInvite);
+
+document.getElementById('btn-start-online').addEventListener('click', () => {
+  currentRoom?.send('room:start');
+});
+
+document.getElementById('btn-leave-lobby').addEventListener('click', () => {
+  currentRoom?.leave(true);
+  currentRoom = null;
+  clearReconnectionToken();
+  showScreen('home');
+});
+
+// Pause modal
+document.getElementById('btn-pause').addEventListener('click', () => {
+  document.getElementById('pause-modal').classList.remove('hidden');
+});
+document.getElementById('btn-resume').addEventListener('click', () => {
+  document.getElementById('pause-modal').classList.add('hidden');
+});
+document.getElementById('btn-pause-settings').addEventListener('click', () => {
+  document.getElementById('pause-modal').classList.add('hidden');
+  showScreen('settings');
+});
+document.getElementById('btn-quit-match').addEventListener('click', () => {
+  document.getElementById('pause-modal').classList.add('hidden');
+  gameClient?.stop();
+  currentRoom?.leave(true);
+  currentRoom = null;
+  clearReconnectionToken();
+  showScreen('home');
+});
+
+// Results & Rematch
+function showResult({ winner, endReason, timeRemaining, playerCount }) {
+  playChime(winner === myRole ? 780 : 320);
+  platform.vibrate(40);
+  showScreen('result');
+  const title = document.getElementById('result-title');
+  const sub = document.getElementById('result-subtitle');
+  const avatar = document.getElementById('result-avatar');
+
+  if (!winner) {
+    title.textContent = 'Match Cancelled';
+    sub.textContent = endReason || 'Chor disconnected.';
+    avatar.innerHTML = '';
+  } else {
+    title.textContent = winner === 'police' ? 'Police Win!' : 'Chor Wins!';
+    sub.textContent =
+      winner === 'police' ? 'Chor was captured in Bhubaneswar!' : 'Chor escaped until time expired!';
+    avatar.innerHTML = winner === 'police' ? POLICE_SVG : CHOR_SVG;
+  }
+
+  document.getElementById('stat-role').textContent = myRole === 'chor' ? 'Chor' : 'Police';
+  document.getElementById('stat-time').textContent = formatTimer(timeRemaining);
+  document.getElementById('stat-players').textContent = String(playerCount);
+}
+
+document.getElementById('btn-rematch').addEventListener('click', () => {
+  if (currentRoom) {
+    lastMatchId = null;
+    currentRoom.send('room:rematch');
+  } else {
+    document.getElementById('btn-start-solo-bot').click();
+  }
+});
+
+document.getElementById('btn-home').addEventListener('click', () => {
+  gameClient?.stop();
+  currentRoom?.leave(true);
+  currentRoom = null;
+  clearReconnectionToken();
+  showScreen('home');
+});
+
+// URL invite or auto-reconnect
+const params = new URLSearchParams(location.search);
+const joinParam = params.get('join');
+if (joinParam) {
+  joinCodeInput.value = joinParam.toUpperCase().slice(0, 6);
+  showScreen('join');
+} else {
+  const recon = sessionStorage.getItem('chor_dhara_v3_recon');
+  if (recon) {
+    reconnectRoom(recon)
+      .then((room) => attachRoomListeners(room))
+      .catch(() => clearReconnectionToken());
+  }
+}

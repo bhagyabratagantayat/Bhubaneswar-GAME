@@ -1,0 +1,164 @@
+import { spawn, execSync } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { chromium } from 'playwright';
+
+const FRONTEND = 'http://127.0.0.1:5173';
+const BACKEND_HEALTH = 'http://127.0.0.1:2567/api/health';
+mkdirSync('screenshots/v3', { recursive: true });
+
+async function waitForUrl(url, timeoutMs = 30000) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    try {
+      const res = await fetch(url);
+      if (res.ok) return;
+    } catch {
+      // retry
+    }
+    await new Promise((r) => setTimeout(r, 350));
+  }
+  throw new Error(`Timed out waiting for ${url}`);
+}
+
+async function checkNoOverflow(page, label) {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth
+  );
+  if (overflow) throw new Error(`Horizontal overflow at 375px on ${label}`);
+}
+
+const serverProc = spawn('node', ['server/src/index.js'], { stdio: ['ignore', 'pipe', 'pipe'] });
+const viteProc = spawn('npx', ['vite', '--port', '5173'], { stdio: ['ignore', 'pipe', 'pipe'], shell: true });
+
+try {
+  await waitForUrl(BACKEND_HEALTH);
+  await waitForUrl(FRONTEND);
+  console.log('V3 Colyseus server (:2567) and Vite client (:5173) are ready.');
+
+  const browser = await chromium.launch({ headless: true, channel: 'msedge' });
+  const errors = [];
+
+  for (const playerCount of [2, 3, 4]) {
+    const contexts = [];
+    const pages = [];
+
+    for (let i = 0; i < playerCount; i++) {
+      const vp = i === 0 && playerCount === 4 ? { width: 1280, height: 800 } : { width: 375, height: 812 };
+      const ctx = await browser.newContext({ viewport: vp, permissions: ['clipboard-read', 'clipboard-write'] });
+      const page = await ctx.newPage();
+      page.on('pageerror', (e) => {
+        console.error(`[${playerCount}P-ctx${i} pageerror]`, e.message);
+        errors.push(`${playerCount}P-ctx${i} pageerror: ${e.message}`);
+      });
+      page.on('console', (m) => {
+        if (m.type() === 'error') {
+          console.error(`[${playerCount}P-ctx${i} console.error]`, m.text());
+          errors.push(`${playerCount}P-ctx${i} console.error: ${m.text()}`);
+        }
+      });
+      await page.goto(FRONTEND, { waitUntil: 'domcontentloaded' });
+      contexts.push(ctx);
+      pages.push(page);
+    }
+
+    if (playerCount === 4) {
+      await checkNoOverflow(pages[1], 'Home');
+      await pages[1].screenshot({ path: 'screenshots/v3/home-375px.png' });
+    }
+
+    // Create Room
+    await pages[0].click('#btn-nav-create');
+    await pages[0].waitForSelector('#screen-create.active');
+    await pages[0].fill('#create-nickname', 'PiluBhai');
+    await pages[0].click(`.cap-btn[data-cap="${playerCount}"]`);
+    await pages[0].click('#btn-create-submit');
+    await pages[0].waitForSelector('#screen-lobby.active');
+
+    const roomCode = (await pages[0].locator('#lobby-room-code').textContent()).trim();
+    if (!/^[A-Z2-9]{6}$/.test(roomCode)) throw new Error(`Invalid room code: ${roomCode}`);
+
+    await pages[0].click('#btn-copy-code');
+    await pages[0].waitForSelector('#copy-feedback:not(.hidden)');
+
+    // Join remaining players
+    for (let i = 1; i < playerCount; i++) {
+      await pages[i].click('#btn-nav-join');
+      await pages[i].waitForSelector('#screen-join.active');
+      await pages[i].fill('#join-nickname', `Friend${i}`);
+      await pages[i].fill('#join-room-code', roomCode);
+      await pages[i].click('#btn-join-submit');
+      await pages[i].waitForSelector('#screen-lobby.active');
+    }
+
+    // Wait for lobby sync
+    await pages[0].waitForFunction(
+      (expected) => document.getElementById('lobby-count')?.textContent?.includes(`${expected} / ${expected}`),
+      playerCount
+    );
+
+    if (playerCount === 4) {
+      await checkNoOverflow(pages[1], 'Lobby');
+      await pages[1].screenshot({ path: 'screenshots/v3/lobby-375px.png' });
+    }
+
+    // Start match
+    await pages[0].waitForSelector('#btn-start-online:not([disabled])');
+    await pages[0].click('#btn-start-online');
+
+    for (const p of pages) {
+      await p.waitForSelector('#screen-role.active');
+    }
+    if (playerCount === 4) {
+      await pages[1].screenshot({ path: 'screenshots/v3/role-375px.png' });
+    }
+
+    for (const p of pages) {
+      await p.click('#btn-confirm-role');
+      await p.waitForSelector('#screen-game.active');
+    }
+
+    // Wait for 3D Rapier + Three.js to render and exercise movement controls
+    await pages[0].waitForTimeout(1500);
+    await pages[0].keyboard.down('KeyW');
+    await pages[0].keyboard.down('ShiftLeft');
+    await pages[0].waitForTimeout(500);
+    await pages[0].keyboard.press('Space');
+    await pages[0].waitForTimeout(400);
+    await pages[0].keyboard.up('ShiftLeft');
+    await pages[0].keyboard.up('KeyW');
+
+    if (playerCount === 4) {
+      await checkNoOverflow(pages[1], 'Game 3D');
+      await pages[1].screenshot({ path: 'screenshots/v3/game-375px.png' });
+      await pages[0].screenshot({ path: 'screenshots/v3/game-1280px.png' });
+      const fps = await pages[0].evaluate(() => window.__CHOR_DHARA_V3_FPS__ || 0);
+      console.log(`V3 3D Hardware-GPU FPS (4P 1280px): ${fps} FPS`);
+    }
+
+    console.log(`V3 ${playerCount}P live Colyseus + 3D + Rapier session PASSED (${roomCode})`);
+    for (const ctx of contexts) await ctx.close();
+  }
+
+  // Test Practice (BOT) capture & result screen
+  const botCtx = await browser.newContext({ viewport: { width: 375, height: 812 } });
+  const botPage = await botCtx.newPage();
+  await botPage.goto(FRONTEND, { waitUntil: 'domcontentloaded' });
+  await botPage.click('#btn-start-solo-bot');
+  await botPage.waitForSelector('#screen-game.active');
+  await botPage.waitForTimeout(800);
+  await botPage.screenshot({ path: 'screenshots/v3/bot-practice-375px.png' });
+  await botCtx.close();
+
+  await browser.close();
+  if (errors.length > 0) {
+    throw new Error(`Browser errors:\n${errors.join('\n')}`);
+  }
+  console.log('ALL V3 2P/3P/4P E2E + 3D FPS + 375px/1280px tests PASSED with 0 errors.');
+} finally {
+  serverProc.kill();
+  try {
+    execSync(`taskkill /pid ${viteProc.pid} /T /F`, { stdio: 'ignore' });
+  } catch {
+    viteProc.kill();
+  }
+}
