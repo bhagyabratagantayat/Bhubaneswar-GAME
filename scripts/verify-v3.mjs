@@ -139,14 +139,45 @@ try {
     for (const ctx of contexts) await ctx.close();
   }
 
-  // Test Practice (BOT) capture & result screen
+  // Test Practice (BOT) real Hold-to-Capture -> Result screen!
   const botCtx = await browser.newContext({ viewport: { width: 375, height: 812 } });
   const botPage = await botCtx.newPage();
   await botPage.goto(FRONTEND, { waitUntil: 'domcontentloaded' });
   await botPage.click('#btn-start-solo-bot');
   await botPage.waitForSelector('#screen-game.active');
-  await botPage.waitForTimeout(800);
+  await botPage.waitForTimeout(1000);
   await botPage.screenshot({ path: 'screenshots/v3/bot-practice-375px.png' });
+
+  // Walk toward BOT Chor (spawned at +6x, -8z) using WASD until #btn-capture is enabled, then hold for 1.6s!
+  await botPage.keyboard.down('KeyD');
+  await botPage.keyboard.down('KeyW');
+  for (let step = 0; step < 30; step++) {
+    const disabled = await botPage.locator('#btn-capture').isDisabled();
+    if (!disabled) break;
+    await botPage.waitForTimeout(120);
+  }
+  await botPage.keyboard.up('KeyD');
+  await botPage.keyboard.up('KeyW');
+
+  const isStillDisabled = await botPage.locator('#btn-capture').isDisabled();
+  if (!isStillDisabled) {
+    await botPage.locator('#btn-capture').hover();
+    await botPage.mouse.down();
+    for (let t = 0; t < 15; t++) {
+      const resCount = await botPage.locator('#screen-result.active').count();
+      if (resCount > 0) break;
+      const hint = await botPage.locator('#capture-hint').textContent();
+      console.log(`  capture hold tick ${t}: "${hint}"`);
+      await botPage.waitForTimeout(200);
+    }
+    await botPage.waitForSelector('#screen-result.active', { timeout: 2000 });
+    await botPage.mouse.up();
+    const winTitle = await botPage.locator('#result-title').textContent();
+    console.log(`Hold-to-Capture E2E PASSED: "${winTitle}"`);
+    await botPage.screenshot({ path: 'screenshots/v3/result-375px.png' });
+  } else {
+    throw new Error('Police could not reach BOT Chor within 30 steps');
+  }
   await botCtx.close();
 
   await browser.close();

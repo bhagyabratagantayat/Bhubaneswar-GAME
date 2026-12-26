@@ -108,6 +108,9 @@ document.getElementById('set-sound').addEventListener('change', (e) => {
 document.getElementById('set-quality').addEventListener('change', (e) => {
   gameClient?.setQualityPreset(e.target.value);
 });
+document.getElementById('set-left-handed').addEventListener('change', (e) => {
+  document.getElementById('screen-game').classList.toggle('left-handed', e.target.checked);
+});
 document.getElementById('btn-settings-back').addEventListener('click', () => {
   showScreen(previousScreen === 'game' ? 'game' : 'home');
 });
@@ -179,8 +182,24 @@ async function ensureGameClient() {
       if (info.timeRemaining !== undefined) {
         document.getElementById('hud-timer').textContent = formatTimer(info.timeRemaining);
       }
-      if (info.canCapture !== undefined) {
-        document.getElementById('btn-capture').classList.toggle('hidden', myRole !== 'police');
+      const capWrap = document.getElementById('capture-wrap');
+      const capBtn = document.getElementById('btn-capture');
+      const capHint = document.getElementById('capture-hint');
+      const capFill = document.getElementById('capture-progress-fill');
+      if (myRole === 'police') {
+        capWrap.classList.remove('hidden');
+        capBtn.disabled = !info.captureInRange;
+        const pct = Math.round((info.captureProgress || 0) * 100);
+        capFill.style.width = `${pct}%`;
+        if (pct > 0) {
+          capHint.textContent = `CAPTURING... ${pct}%`;
+        } else if (info.captureInRange) {
+          capHint.textContent = 'IN RANGE — HOLD TO CAPTURE!';
+        } else {
+          capHint.textContent = 'Move closer to capture';
+        }
+      } else {
+        capWrap.classList.add('hidden');
       }
     },
     onLocalResult(res) {
@@ -204,7 +223,7 @@ document.getElementById('btn-start-solo-bot').addEventListener('click', async ()
   const client = await ensureGameClient();
   document.getElementById('hud-role-badge').textContent = 'POLICE (BOT QA)';
   document.getElementById('hud-role-badge').className = 'role-badge police';
-  document.getElementById('btn-capture').classList.remove('hidden');
+  document.getElementById('capture-wrap').classList.remove('hidden');
   client.startMatch({
     role: 'police',
     spawn: LEVEL_DATA.spawns.police[0],
@@ -298,7 +317,7 @@ document.getElementById('btn-confirm-role').addEventListener('click', async () =
   const client = await ensureGameClient();
   document.getElementById('hud-role-badge').textContent = myRole === 'chor' ? 'CHOR' : 'POLICE';
   document.getElementById('hud-role-badge').className = `role-badge ${myRole}`;
-  document.getElementById('btn-capture').classList.toggle('hidden', myRole !== 'police');
+  document.getElementById('capture-wrap').classList.toggle('hidden', myRole !== 'police');
   client.startMatch({
     role: myRole,
     spawn: pendingSpawn || LEVEL_DATA.spawns.police[0],

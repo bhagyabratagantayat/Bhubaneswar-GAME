@@ -37,7 +37,8 @@ export const GAME_CONFIG = Object.freeze({
   SLIDE_STAMINA_COST: 18,
 
   // Capture Rules (Server-Authoritative)
-  CAPTURE_RANGE_METERS: 2.35,
+  CAPTURE_RANGE_METERS: 2.6,
+  CAPTURE_HOLD_MS: 1400,
   CAPTURE_COOLDOWN_MS: 600,
   MAX_SPEED_TOLERANCE: 1.25,
 

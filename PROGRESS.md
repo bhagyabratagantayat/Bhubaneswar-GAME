@@ -1,14 +1,13 @@
 # CHOR DHARA — Progress Log
 
 ## Done
-- **[V3 M0 — Repository Audit]** Audited V2 vs V3 split in `docs/V3_M0_AUDIT.md`.
-- **[V3 M1 — Single-Player 3D Controller]** Built compact 3D Bhubaneswar neighbourhood (`src/game/level/bhubaneswar-level.js`, `src/game/engine/world-builder.js`), Rapier 3D physics (`src/game/physics/rapier-world.js`), articulated Police/Chor 3D models & procedural animations (`src/game/characters/character-factory.js`), third-person camera (`src/game/engine/game-client.js`), and multi-touch virtual joystick + Jump/Sprint/Crouch/Slide/Capture + desktop WASD/mouse (`src/game/input/controls.js`).
-- **[V3 M2 — Local Chase Loop]** Implemented offline `Practice (BOT)` chase mode with stamina, match timer, capture validation, and Result screen.
-- **[V3 M3 & M4 — Node.js + Colyseus Multiplayer (2–4 Players)]** Built `server/src/index.js` and `server/src/rooms/ChaseRoom.js` with 20 Hz simulation tick, unique 6-char room codes, IP rate-limiting, host transfer, 60s reconnect grace, line-of-sight-filtered Chor visibility (masked in Colyseus schema), server-authoritative capture validation, and MySQL 8 persistence (`server/src/persistence/mysql.js`, `migrations/0002_v3_mysql.sql`). Verified 2P, 3P, and 4P online matches in independent Playwright contexts (`56 FPS` on hardware GPU, 0 console/page errors).
-- **[V3 M5 — UI & Visual Identity]** Implemented all V3 screens (Home, Create Room, Join Room, Lobby with Copy/Share/Slots, Private Role Reveal, 3D HUD, Pause, Results, How to Play, Settings) in `index.html`, `src/ui/styles/v3.css`, and `src/app/main.js`.
-- **[V3 M6 — Capacitor Android Packaging]** Added `@capacitor/android`, configured `capacitor.config.json` (`webDir: dist`), and built `android/app/build/outputs/apk/debug/app-debug.apk` (`4.95 MB`) via Gradle.
-- **[V3 M7 — Documentation & Verification]** Updated `README.md`, `OWNER_TODO.md`, `ASSETS.md`, and `FINAL_PROJECT_REPORT.md`.
+- **[V3 M0 — Audit]** Audited V2 vs V3 split in `docs/V3_M0_AUDIT.md`.
+- **[V3 Real OSM Bhubaneswar Geography]** Fetched `105` real OpenStreetMap buildings, `73` roads, and `30` landmarks around Raj Mahal / Unit 2 (`scripts/fetch-osm-city.mjs` -> `src/game/level/bhubaneswar-osm.js`, `src/game/level/bhubaneswar-level.js`) with chunked `120m` streaming (`src/game/engine/world-builder.js`) and `© OpenStreetMap contributors` attribution.
+- **[V3 Sculpted Characters & Camera Collision]** Built multi-jointed human Police & Chor models with smooth joint-lerp animations (`src/game/characters/character-factory.js`), golden-dusk lighting, and analytical raycast camera collision (`src/game/engine/game-client.js`).
+- **[V3 1.4s Hold-to-Capture & Multiplayer]** Implemented server-validated 1.4s Hold-to-Capture (`server/src/rooms/ChaseRoom.js`, `server/src/simulation/capture.js`), Chor coordinate masking, left-handed control option, and verified `17/17` unit tests + `2P/3P/4P` + Hold-to-Capture E2E (`60 FPS` hardware GPU, 0 errors).
+- **[V3 Capacitor Android APK]** Rebuilt `dist/`, synced Capacitor, and compiled `android/app/build/outputs/apk/debug/app-debug.apk`.
+- **[V3 Docs]** Added `ARCHITECTURE.md` and finalized `FINAL_PROJECT_REPORT.md`, `README.md`, `OWNER_TODO.md`, `ASSETS.md`.
 
 ## Known Bugs / Limitations
-- Physical Android device APK-to-browser cross-platform playtest and real-device Android GPU FPS measurement require a physical Android phone connected over USB/Wi-Fi.
-- `server/` runs in-memory until `DATABASE_URL` (MySQL 8) is configured in `.env`.
+- Physical Android device APK-to-browser playtest is NOT RUN (requires physical Android hardware; see `OWNER_TODO.md`).
+- MySQL 8 `DATABASE_URL` is optional and unset locally (server runs in-memory).

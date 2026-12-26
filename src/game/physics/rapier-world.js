@@ -9,9 +9,9 @@ export async function createRapierWorld() {
   await RAPIER.init();
   const world = new RAPIER.World({ x: 0, y: -GAME_CONFIG.GRAVITY, z: 0 });
 
-  // Ground plane collider
+  // Ground plane collider covering full 440m x 440m OSM district
   const groundBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, -0.5, 0));
-  world.createCollider(RAPIER.ColliderDesc.cuboid(55, 0.5, 55), groundBody);
+  world.createCollider(RAPIER.ColliderDesc.cuboid(235, 0.5, 235), groundBody);
 
   // Solid level colliders
   for (const s of LEVEL_DATA.solids) {

@@ -40,6 +40,7 @@
         </div>
 
         <div id="home-error" class="alert-error hidden"></div>
+        <p class="disclaimer">Real Bhubaneswar map data &copy; OpenStreetMap contributors (Raj Mahal / Unit 2).</p>
       </div>
     </section>
 
@@ -184,8 +185,13 @@
         <button id="btn-sprint" class="act-btn" type="button">SPRINT</button>
         <button id="btn-crouch" class="act-btn" type="button">CROUCH</button>
         <button id="btn-slide" class="act-btn" type="button">SLIDE</button>
-        <button id="btn-capture" class="act-btn capture-btn hidden" type="button">CAPTURE CHOR</button>
+        <div id="capture-wrap" class="capture-wrap hidden">
+          <div id="capture-hint" class="capture-hint">Move closer to capture</div>
+          <div class="capture-progress-bg"><div id="capture-progress-fill" class="capture-progress-fill"></div></div>
+          <button id="btn-capture" class="act-btn capture-btn" type="button" disabled>CAPTURE CHOR</button>
+        </div>
       </div>
+      <div class="osm-hud-attr">&copy; OpenStreetMap contributors</div>
 
       <div id="status-banner" class="status-banner hidden"></div>
     </section>
@@ -256,6 +262,11 @@
         <label class="toggle-row">
           <div><strong>Sound Effects</strong><small>Match chimes &amp; feedback</small></div>
           <input id="set-sound" type="checkbox" checked />
+        </label>
+
+        <label class="toggle-row">
+          <div><strong>Left-Handed Controls</strong><small>Swap joystick and action buttons</small></div>
+          <input id="set-left-handed" type="checkbox" />
         </label>
 
         <label class="field">

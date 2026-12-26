@@ -34,12 +34,56 @@ export async function createGameClient({
   canvasContainer.innerHTML = '';
   canvasContainer.appendChild(renderer.domElement);
 
-  // Dusk Bhubaneswar lighting
-  const hemi = new THREE.HemisphereLight(0x93c5fd, 0x0b162a, 0.85);
+  // Readable golden-dusk Bhubaneswar lighting
+  const hemi = new THREE.HemisphereLight(0xcfe4ff, 0x3b485e, 1.35);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xffb86c, 1.05);
-  sun.position.set(28, 45, -22);
+  const sun = new THREE.DirectionalLight(0xffe0b2, 1.45);
+  sun.position.set(45, 70, -35);
   scene.add(sun);
+
+  function computeCameraMaxDist(ox, oy, oz, dx, dy, dz, maxDist) {
+    let bestT = 1;
+    for (const s of LEVEL_DATA.solids) {
+      if (s.kind === 'boundary') continue;
+      const minX = s.x - s.w / 2;
+      const maxX = s.x + s.w / 2;
+      const minY = s.y - s.h / 2;
+      const maxY = s.y + s.h / 2;
+      const minZ = s.z - s.d / 2;
+      const maxZ = s.z + s.d / 2;
+
+      let tmin = 0;
+      let tmax = 1;
+      const axes = [
+        [ox, dx * maxDist, minX, maxX],
+        [oy, dy * maxDist, minY, maxY],
+        [oz, dz * maxDist, minZ, maxZ],
+      ];
+      let hit = true;
+      for (const [o, d, bmin, bmax] of axes) {
+        if (Math.abs(d) < 1e-8) {
+          if (o < bmin || o > bmax) {
+            hit = false;
+            break;
+          }
+        } else {
+          let t1 = (bmin - o) / d;
+          let t2 = (bmax - o) / d;
+          if (t1 > t2) [t1, t2] = [t2, t1];
+          tmin = Math.max(tmin, t1);
+          tmax = Math.min(tmax, t2);
+          if (tmin > tmax) {
+            hit = false;
+            break;
+          }
+        }
+      }
+      if (hit && tmin > 0 && tmin < bestT) {
+        bestT = tmin;
+      }
+    }
+    return Math.max(1.2, bestT * maxDist - 0.35);
+  }
 
   const worldVisuals = buildBhubaneswarWorld(scene);
   const physics = await createRapierWorld();
@@ -70,6 +114,9 @@ export async function createGameClient({
   let localMode = false;
   let localTimer = GAME_CONFIG.MATCH_DURATION_SEC;
   let botState = null;
+  let botCaptureHoldStart = 0;
+  let remoteCaptureInRange = false;
+  let remoteCaptureProgress = 0;
 
   let seq = 0;
   let lastInputSentAt = 0;
@@ -112,15 +159,16 @@ export async function createGameClient({
 
     physics.setPosition(spawn.x, spawn.y, spawn.z);
 
-    myModel = createCharacterModel(role);
+    myModel = createCharacterModel(role, role === 'chor' ? 'CHOR' : 'POLICE');
     myModel.group.position.set(spawn.x, spawn.y, spawn.z);
     scene.add(myModel.group);
 
     if (localMode) {
       localTimer = GAME_CONFIG.MATCH_DURATION_SEC;
+      botCaptureHoldStart = 0;
       const botRole = role === 'police' ? 'chor' : 'police';
-      const botSpawn = botRole === 'chor' ? LEVEL_DATA.spawns.chor : LEVEL_DATA.spawns.police[0];
-      const botModel = createCharacterModel(botRole);
+      const botSpawn = { x: spawn.x + 6, y: spawn.y, z: spawn.z - 8 };
+      const botModel = createCharacterModel(botRole, `${botRole.toUpperCase()} (BOT)`);
       botModel.group.position.set(botSpawn.x, botSpawn.y, botSpawn.z);
       scene.add(botModel.group);
       botState = {
@@ -188,6 +236,8 @@ export async function createGameClient({
 
   function applyChorSight(data) {
     if (myRole !== 'police') return;
+    remoteCaptureInRange = Boolean(data?.captureInRange);
+    remoteCaptureProgress = Number(data?.captureProgress || 0);
     if (!data?.visible) {
       if (chorSightActor) {
         chorSightActor.model.group.visible = false;
@@ -301,19 +351,19 @@ export async function createGameClient({
     // Local BOT QA mode simulation
     if (localMode && botState) {
       localTimer = Math.max(0, localTimer - dt);
-      botState.angle += dt * 0.7;
-      botState.x = Math.cos(botState.angle) * 14;
-      botState.z = Math.sin(botState.angle) * 14;
-      botState.yaw = -botState.angle;
-      botState.model.group.position.set(botState.x, botState.y, botState.z);
-      botState.model.group.rotation.y = botState.yaw;
-      botState.model.updateAnimation('run', dt);
-
       const distToBot = Math.hypot(localPos.x - botState.x, localPos.z - botState.z);
-      if (myRole === 'police' && input.capture && distToBot <= GAME_CONFIG.CAPTURE_RANGE_METERS + 0.5) {
-        running = false;
-        onLocalResult?.({ winner: 'police', reason: 'captured_bot', timeRemaining: localTimer });
-        return;
+      const inRange = myRole === 'police' && distToBot <= GAME_CONFIG.CAPTURE_RANGE_METERS + 0.5;
+      let progress = 0;
+      if (inRange && input.capture) {
+        if (!botCaptureHoldStart) botCaptureHoldStart = now;
+        progress = Math.min(1, (now - botCaptureHoldStart) / GAME_CONFIG.CAPTURE_HOLD_MS);
+        if (progress >= 1) {
+          running = false;
+          onLocalResult?.({ winner: 'police', reason: 'captured_bot', timeRemaining: localTimer });
+          return;
+        }
+      } else {
+        botCaptureHoldStart = 0;
       }
       if (localTimer <= 0) {
         running = false;
@@ -324,11 +374,19 @@ export async function createGameClient({
         stamina: localPos.stamina,
         fps: currentFps,
         timeRemaining: localTimer,
-        canCapture: myRole === 'police' && distToBot <= GAME_CONFIG.CAPTURE_RANGE_METERS + 0.5,
+        captureInRange: inRange,
+        captureProgress: progress,
       });
     } else {
-      onHudUpdate?.({ stamina: localPos.stamina, fps: currentFps });
+      onHudUpdate?.({
+        stamina: localPos.stamina,
+        fps: currentFps,
+        captureInRange: remoteCaptureInRange,
+        captureProgress: remoteCaptureProgress,
+      });
     }
+
+    worldVisuals.updateStreaming(localPos.x, localPos.z);
 
     // Interpolate remote actors
     const lerpAlpha = Math.min(1, dt * 12);
@@ -343,13 +401,18 @@ export async function createGameClient({
       chorSightActor.model.updateAnimation(chorSightActor.animState, dt);
     }
 
-    // Third-person camera behind player
-    const camDist = 6.2;
-    const cx = localPos.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist;
-    const cy = localPos.y + 1.6 + Math.sin(camPitch) * camDist;
-    const cz = localPos.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist;
-    camera.position.set(cx, cy, cz);
-    camera.lookAt(localPos.x, localPos.y + 1.25, localPos.z);
+    // Third-person camera with solid building collision raycast
+    const camDist = 6.0;
+    const lookX = localPos.x;
+    const lookY = localPos.y + 1.35;
+    const lookZ = localPos.z;
+    const dirX = Math.sin(camYaw) * Math.cos(camPitch);
+    const dirY = Math.sin(camPitch);
+    const dirZ = Math.cos(camYaw) * Math.cos(camPitch);
+    const safeDist = computeCameraMaxDist(lookX, lookY, lookZ, dirX, dirY, dirZ, camDist);
+
+    camera.position.set(lookX + dirX * safeDist, lookY + dirY * safeDist, lookZ + dirZ * safeDist);
+    camera.lookAt(lookX, lookY, lookZ);
 
     renderer.render(scene, camera);
     requestAnimationFrame(loop);

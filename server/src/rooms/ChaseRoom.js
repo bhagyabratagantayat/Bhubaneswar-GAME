@@ -135,18 +135,6 @@ export class ChaseRoom extends Room {
       if (seq <= sim.lastSeq) return; // Ignore duplicate or stale input
       sim.lastSeq = seq;
       sim.latestInput = input;
-
-      // Server-validated capture attempt
-      if (input?.capture && sim.role === 'police') {
-        const chorEntry = [...this.privateSim.values()].find((s) => s.role === 'chor');
-        const check = validateCapture(sim, chorEntry, Date.now());
-        if (check.ok) {
-          this.finishMatch('police', 'captured');
-        } else {
-          sim.captureCooldownUntil = Date.now() + GAME_CONFIG.CAPTURE_COOLDOWN_MS;
-          client.send('capture:rejected', { reason: check.reason });
-        }
-      }
     });
   }
 
@@ -270,6 +258,7 @@ export class ChaseRoom extends Room {
         slideUntil: 0,
         slideCooldownUntil: 0,
         captureCooldownUntil: 0,
+        captureHoldStartAt: 0,
         animState: 'idle',
         lastSeq: 0,
         latestInput: {},
@@ -350,6 +339,21 @@ export class ChaseRoom extends Room {
       if (sim.role === 'police' && chorSim) {
         const visible = hasLineOfSight(sim, chorSim);
         if (visible) {
+          const capCheck = validateCapture(sim, chorSim, now);
+          const inRange = capCheck.ok;
+          let captureProgress = 0;
+
+          if (sim.latestInput?.capture && inRange) {
+            if (!sim.captureHoldStartAt) sim.captureHoldStartAt = now;
+            captureProgress = Math.min(1, (now - sim.captureHoldStartAt) / GAME_CONFIG.CAPTURE_HOLD_MS);
+            if (captureProgress >= 1) {
+              this.finishMatch('police', 'captured');
+              return;
+            }
+          } else {
+            sim.captureHoldStartAt = 0;
+          }
+
           client.send('chor:sight', {
             visible: true,
             x: chorSim.x,
@@ -357,9 +361,12 @@ export class ChaseRoom extends Room {
             z: chorSim.z,
             yaw: chorSim.yaw,
             animState: chorSim.animState,
+            captureInRange: inRange,
+            captureProgress,
           });
         } else {
-          client.send('chor:sight', { visible: false });
+          sim.captureHoldStartAt = 0;
+          client.send('chor:sight', { visible: false, captureInRange: false, captureProgress: 0 });
         }
       }
     }

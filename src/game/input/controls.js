@@ -30,6 +30,7 @@ export function createInputController({
   });
   window.addEventListener('keyup', (e) => {
     keys.delete(e.code);
+    if (e.code === 'KeyE') state.capture = false;
   });
 
   // Virtual joystick (left thumb)
@@ -115,6 +116,12 @@ export function createInputController({
     e.preventDefault();
     state.capture = true;
   });
+  const releaseCapture = () => {
+    state.capture = false;
+  };
+  buttons.capture?.addEventListener('pointerup', releaseCapture);
+  buttons.capture?.addEventListener('pointercancel', releaseCapture);
+  buttons.capture?.addEventListener('pointerleave', releaseCapture);
 
   function sample(cameraYaw) {
     let kx = 0;
@@ -147,15 +154,14 @@ export function createInputController({
       sprint: sprintActive,
       crouch: state.crouch,
       slide: state.slide,
-      capture: state.capture,
+      capture: state.capture || keys.has('KeyE'),
     };
 
-    // Consume one-shot triggers
+    // Consume one-shot triggers (capture is held, so do not clear it here)
     state.yawDelta = 0;
     state.pitchDelta = 0;
     state.jump = false;
     state.slide = false;
-    state.capture = false;
 
     return snapshot;
   }

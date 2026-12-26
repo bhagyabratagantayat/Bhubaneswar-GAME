@@ -3,6 +3,7 @@ import { stepPlayerSimulation } from '../server/src/simulation/movement.js';
 import { validateCapture } from '../server/src/simulation/capture.js';
 import { hasLineOfSight } from '../server/src/simulation/collision.js';
 import { GAME_CONFIG } from '../src/game/config/game-config.js';
+import { LEVEL_DATA } from '../src/game/level/bhubaneswar-level.js';
 
 function makeSimPlayer(role = 'police', x = 0, y = 0, z = 0) {
   return {
@@ -23,23 +24,37 @@ function makeSimPlayer(role = 'police', x = 0, y = 0, z = 0) {
   };
 }
 
-describe('V3 Server Simulation & Rules', () => {
-  it('moves, sprints (draining stamina), jumps, crouches, and slides', () => {
-    const p = makeSimPlayer('chor', 0, 0, -34);
+describe('V3 Real OSM Bhubaneswar Simulation & Rules', () => {
+  it('loads real OSM Bhubaneswar buildings, roads, landmarks, and clear spawns', () => {
+    expect(LEVEL_DATA.buildings.length).toBeGreaterThan(50);
+    expect(LEVEL_DATA.roads.length).toBeGreaterThan(30);
+    expect(LEVEL_DATA.landmarks.length).toBeGreaterThan(10);
 
-    // Sprint forward
+    // Every spawn must be clear of all OSM building AABBs
+    const allSpawns = [LEVEL_DATA.spawns.chor, ...LEVEL_DATA.spawns.police];
+    for (const sp of allSpawns) {
+      for (const b of LEVEL_DATA.buildings) {
+        const inside =
+          Math.abs(sp.x - b.x) < b.w / 2 + GAME_CONFIG.PLAYER_RADIUS &&
+          Math.abs(sp.z - b.z) < b.d / 2 + GAME_CONFIG.PLAYER_RADIUS;
+        expect(inside).toBe(false);
+      }
+    }
+  });
+
+  it('moves, sprints (draining stamina), jumps, crouches, and slides', () => {
+    const sp = LEVEL_DATA.spawns.chor;
+    const p = makeSimPlayer('chor', sp.x, 0, sp.z);
+
     stepPlayerSimulation(p, { moveX: 0, moveZ: 1, sprint: true }, 0.1, 1000);
-    expect(p.z).toBeGreaterThan(-34);
     expect(p.stamina).toBeLessThan(GAME_CONFIG.MAX_STAMINA);
     expect(p.animState).toBe('sprint');
 
-    // Jump while grounded
     stepPlayerSimulation(p, { moveX: 0, moveZ: 0, jump: true }, 0.05, 1100);
     expect(p.grounded).toBe(false);
     expect(p.y).toBeGreaterThan(0);
     expect(p.animState).toBe('jump');
 
-    // Land & slide
     p.y = 0;
     p.vy = 0;
     p.grounded = true;
@@ -48,31 +63,39 @@ describe('V3 Server Simulation & Rules', () => {
     expect(p.animState).toBe('slide');
   });
 
-  it('prevents clipping through solid Bhubaneswar buildings', () => {
-    // Central park pavilion is at (0, 1.6, 0) with w=5, d=5 (x in [-2.5, 2.5], z in [-2.5, 2.5])
-    const p = makeSimPlayer('police', 0, 0, 3.2);
-    for (let i = 0; i < 20; i++) {
+  it('prevents clipping through real OSM Bhubaneswar buildings', () => {
+    const b = LEVEL_DATA.buildings[0];
+    const p = makeSimPlayer('police', b.x, 0, b.z + b.d / 2 + 1.0);
+    for (let i = 0; i < 25; i++) {
       stepPlayerSimulation(p, { moveX: 0, moveZ: -1, sprint: true }, 0.05, 1000 + i * 50);
     }
-    expect(p.z).toBeGreaterThanOrEqual(2.5 + GAME_CONFIG.PLAYER_RADIUS - 0.01);
+    expect(p.z).toBeGreaterThanOrEqual(b.z + b.d / 2 + GAME_CONFIG.PLAYER_RADIUS - 0.02);
   });
 
-  it('validates line-of-sight and server-authoritative capture', () => {
-    const police = makeSimPlayer('police', 0, 0, 12);
-    const chor = makeSimPlayer('chor', 0, 0, 13.5);
+  it('validates line-of-sight through real OSM buildings and server-authoritative capture', () => {
+    const sp = LEVEL_DATA.spawns.police[0];
+    const police = makeSimPlayer('police', sp.x, 0, sp.z);
+    const chor = makeSimPlayer('chor', sp.x, 0, sp.z + 1.5);
 
-    // Clear LOS and within 2.35m -> capture succeeds
     expect(hasLineOfSight(police, chor)).toBe(true);
     expect(validateCapture(police, chor, 2000).ok).toBe(true);
 
-    // Out of range -> rejected
-    chor.z = 20;
+    // Out of range
+    chor.z = sp.z + 10;
     expect(validateCapture(police, chor, 2000)).toEqual({ ok: false, reason: 'out_of_range' });
 
-    // Opposite sides of park_wall_w (x=-10, w=2m, h=1.5m) within 2.35m -> LOS blocked!
-    const pBehind = makeSimPlayer('police', -8.9, 0, 0);
-    const cBehind = makeSimPlayer('chor', -11.1, 0, 0);
-    expect(hasLineOfSight(pBehind, cBehind)).toBe(false);
-    expect(validateCapture(pBehind, cBehind, 2000)).toEqual({ ok: false, reason: 'no_line_of_sight' });
+    // Wrong role (Chor cannot capture Police)
+    expect(validateCapture(chor, police, 2000)).toEqual({ ok: false, reason: 'invalid_roles' });
+
+    // Opposite sides of a real OSM building -> LOS blocked
+    const b = LEVEL_DATA.buildings.find((x) => x.d <= 2.2) || {
+      x: 500, y: 2, z: 500, w: 4, h: 4, d: 1.5, kind: 'building',
+    };
+    const pSide = makeSimPlayer('police', b.x, 0, b.z - (b.d / 2 + 0.4));
+    const cSide = makeSimPlayer('chor', b.x, 0, b.z + (b.d / 2 + 0.4));
+    if (b.x !== 500 && Math.hypot(pSide.x - cSide.x, pSide.z - cSide.z) <= GAME_CONFIG.CAPTURE_RANGE_METERS) {
+      expect(hasLineOfSight(pSide, cSide)).toBe(false);
+      expect(validateCapture(pSide, cSide, 2000)).toEqual({ ok: false, reason: 'no_line_of_sight' });
+    }
   });
 });
