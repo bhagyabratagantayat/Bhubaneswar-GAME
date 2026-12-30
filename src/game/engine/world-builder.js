@@ -151,13 +151,13 @@ export function buildBhubaneswarWorld(scene) {
     scene.add(mesh);
   }
 
-  // Green park strip on right side of Baramunda Street View road (z = +8 to +24)
+  // Green park strip on right side of Baramunda Street View road (160m stretch: x = -40 to +120)
   const rightPark = new THREE.Mesh(
-    new THREE.PlaneGeometry(140, 18),
+    new THREE.PlaneGeometry(165, 20),
     new THREE.MeshLambertMaterial({ color: 0x4d7c3f })
   );
   rightPark.rotation.x = -Math.PI / 2;
-  rightPark.position.set(15, 0.02, 16);
+  rightPark.position.set(42, 0.02, 17);
   rightPark.receiveShadow = true;
   scene.add(rightPark);
 
@@ -173,44 +173,86 @@ export function buildBhubaneswarWorld(scene) {
     scene.add(mesh);
   }
 
-  // Concrete sidewalks & dashed white lane markings along main Baramunda stretch
+  // Continuous 165m paved Baramunda Maa Kali Temple Road corridor (x = -40 to +125) so zero dirt shows
+  const mainAsphalt = new THREE.Mesh(
+    new THREE.PlaneGeometry(165, 13.6),
+    new THREE.MeshLambertMaterial({ color: 0x4a5058 })
+  );
+  mainAsphalt.rotation.x = -Math.PI / 2;
+  mainAsphalt.position.set(42, 0.035, 0);
+  mainAsphalt.receiveShadow = true;
+  scene.add(mainAsphalt);
+
+  // Concrete sidewalks & curbs along full 165m stretch
   const sidewalkMat = new THREE.MeshLambertMaterial({ color: 0xcbd5e1 });
-  const curbL = new THREE.Mesh(new THREE.BoxGeometry(110, 0.16, 2.2), sidewalkMat);
-  curbL.position.set(15, 0.08, -6.8);
+  const curbL = new THREE.Mesh(new THREE.BoxGeometry(165, 0.18, 2.2), sidewalkMat);
+  curbL.position.set(42, 0.09, -6.8);
   curbL.receiveShadow = true;
   scene.add(curbL);
-  const curbR = new THREE.Mesh(new THREE.BoxGeometry(110, 0.16, 2.0), sidewalkMat);
-  curbR.position.set(15, 0.08, 6.8);
+  const curbR = new THREE.Mesh(new THREE.BoxGeometry(165, 0.18, 2.0), sidewalkMat);
+  curbR.position.set(42, 0.09, 6.8);
   curbR.receiveShadow = true;
   scene.add(curbR);
 
-  // Instanced dashed center line & black iron fences
+  // Instanced dashed white center line along full 165m stretch
+  const dashCount = 32;
   const dashGeo = new THREE.PlaneGeometry(2.6, 0.18);
   dashGeo.rotateX(-Math.PI / 2);
-  const dashMesh = new THREE.InstancedMesh(dashGeo, new THREE.MeshBasicMaterial({ color: 0xf8fafc }), 24);
+  const dashMesh = new THREE.InstancedMesh(dashGeo, new THREE.MeshBasicMaterial({ color: 0xf8fafc }), dashCount);
   const dummy = new THREE.Object3D();
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < dashCount; i++) {
     dummy.position.set(-36 + i * 5.2, 0.05, 0);
     dummy.updateMatrix();
     dashMesh.setMatrixAt(i, dummy.matrix);
   }
   scene.add(dashMesh);
 
-  // Black iron fences along left temple compound (z = -7.6) and right park (z = +7.2)
-  const fenceGeo = new THREE.BoxGeometry(1.8, 1.15, 0.12);
-  const fenceMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
-  const fenceMesh = new THREE.InstancedMesh(fenceGeo, fenceMat, 96);
-  let fIdx = 0;
-  for (let i = 0; i < 48; i++) {
-    dummy.position.set(-35 + i * 2.1, 0.65, -7.6);
+  // Zebra crossing & overhead BARAMUNDA BUS STAND / NH-16 gantry at x = +86m
+  const zebraGeo = new THREE.PlaneGeometry(2.8, 0.65);
+  zebraGeo.rotateX(-Math.PI / 2);
+  const zebraMesh = new THREE.InstancedMesh(zebraGeo, new THREE.MeshBasicMaterial({ color: 0xf8fafc }), 8);
+  for (let i = 0; i < 8; i++) {
+    dummy.position.set(86, 0.055, -4.5 + i * 1.3);
     dummy.updateMatrix();
-    fenceMesh.setMatrixAt(fIdx++, dummy.matrix);
-
-    dummy.position.set(-35 + i * 2.1, 0.65, 7.2);
-    dummy.updateMatrix();
-    fenceMesh.setMatrixAt(fIdx++, dummy.matrix);
+    zebraMesh.setMatrixAt(i, dummy.matrix);
   }
-  scene.add(fenceMesh);
+  scene.add(zebraMesh);
+
+  // Overhead highway gantry sign at x = +90m
+  const gantryMat = new THREE.MeshLambertMaterial({ color: 0x334155 });
+  const gPostL = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 6.2, 8), gantryMat);
+  gPostL.position.set(90, 3.1, -6.5);
+  const gPostR = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 6.2, 8), gantryMat);
+  gPostR.position.set(90, 3.1, 6.5);
+  const gBoard = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.8, 9.5), new THREE.MeshLambertMaterial({ color: 0x138808 }));
+  gBoard.position.set(90, 5.4, 0);
+  scene.add(gPostL, gPostR, gBoard);
+
+  // Real vertical black iron picket fences along left (z = -7.6) & right (z = +7.2) for 160m
+  const picketGeo = new THREE.BoxGeometry(0.08, 1.15, 0.08);
+  const railGeo = new THREE.BoxGeometry(165, 0.07, 0.08);
+  const fenceMat = new THREE.MeshLambertMaterial({ color: 0x111827 });
+  const picketCount = 460;
+  const picketMesh = new THREE.InstancedMesh(picketGeo, fenceMat, picketCount);
+  let pIdx = 0;
+  for (let i = 0; i < 230; i++) {
+    dummy.position.set(-38 + i * 0.7, 0.65, -7.6);
+    dummy.updateMatrix();
+    picketMesh.setMatrixAt(pIdx++, dummy.matrix);
+
+    dummy.position.set(-38 + i * 0.7, 0.65, 7.2);
+    dummy.updateMatrix();
+    picketMesh.setMatrixAt(pIdx++, dummy.matrix);
+  }
+  scene.add(picketMesh);
+
+  for (const rz of [-7.6, 7.2]) {
+    for (const ry of [0.35, 1.08]) {
+      const rail = new THREE.Mesh(railGeo, fenceMat);
+      rail.position.set(42, ry, rz);
+      scene.add(rail);
+    }
+  }
 
   // Chunked Real OSM Extruded Buildings
   const chunks = new Map();
@@ -282,9 +324,9 @@ export function buildBhubaneswarWorld(scene) {
     scene.add(m);
   }
 
-  // Twin-arm Y-shaped Bhubaneswar Street Lamps (instanced)
+  // Twin-arm Y-shaped Bhubaneswar Street Lamps (instanced along 150m stretch)
   const lampPts = [];
-  for (let i = -30; i <= 60; i += 18) {
+  for (let i = -30; i <= 115; i += 18) {
     lampPts.push({ x: i, z: 7.4 });
   }
   const poleMesh = new THREE.InstancedMesh(
@@ -308,21 +350,21 @@ export function buildBhubaneswarWorld(scene) {
   scene.add(poleMesh);
   scene.add(armMesh);
 
-  // Lush Green Avenue Trees (right park) — high canopy (>=3.2m) so characters & camera stay clear
-  const treeCount = 40;
+  // Lush Green Avenue Trees (right park, 160m) — high canopy (>=3.2m) so characters & camera stay clear
+  const treeCount = 72;
   const trunkMesh = new THREE.InstancedMesh(
     new THREE.CylinderGeometry(0.16, 0.24, 3.2, 6),
     new THREE.MeshLambertMaterial({ color: 0x5c4033 }),
     treeCount
   );
   const crownMesh = new THREE.InstancedMesh(
-    new THREE.DodecahedronGeometry(1.45, 1),
+    new THREE.DodecahedronGeometry(1.5, 1),
     new THREE.MeshLambertMaterial({ color: 0x2f7d32 }),
     treeCount
   );
   for (let i = 0; i < treeCount; i++) {
-    const tx = -34 + (i % 20) * 4.5;
-    const tz = i < 20 ? 10.5 : 14.5;
+    const tx = -36 + (i % 36) * 4.5;
+    const tz = i < 36 ? 10.5 : 14.5;
     dummy.position.set(tx, 1.6, tz);
     dummy.updateMatrix();
     trunkMesh.setMatrixAt(i, dummy.matrix);
@@ -333,27 +375,35 @@ export function buildBhubaneswarWorld(scene) {
   scene.add(trunkMesh);
   scene.add(crownMesh);
 
-  // Coconut Palms behind temple compound
-  const palmCount = 12;
+  // Multi-frond Coconut Palms behind temple & shops
+  const palmCount = 18;
   const palmTrunk = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.16, 0.24, 7.5, 6),
+    new THREE.CylinderGeometry(0.15, 0.24, 7.8, 6),
     new THREE.MeshLambertMaterial({ color: 0x6d523c }),
     palmCount
   );
+  const frondGeo = new THREE.BoxGeometry(2.6, 0.1, 0.55);
   const palmLeaf = new THREE.InstancedMesh(
-    new THREE.ConeGeometry(2.2, 1.4, 6),
+    frondGeo,
     new THREE.MeshLambertMaterial({ color: 0x3a8f3e }),
-    palmCount
+    palmCount * 6
   );
+  let frondIdx = 0;
   for (let i = 0; i < palmCount; i++) {
-    const px = -24 + i * 5.5;
-    const pz = -18.5 - (i % 2) * 3;
-    dummy.position.set(px, 3.75, pz);
+    const px = -28 + i * 7.5;
+    const pz = -19 - (i % 2) * 3;
+    dummy.position.set(px, 3.9, pz);
+    dummy.rotation.set(0, 0, 0);
     dummy.updateMatrix();
     palmTrunk.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(px, 7.8, pz);
-    dummy.updateMatrix();
-    palmLeaf.setMatrixAt(i, dummy.matrix);
+
+    for (let f = 0; f < 6; f++) {
+      const ang = (f / 6) * Math.PI * 2;
+      dummy.position.set(px + Math.cos(ang) * 1.1, 7.75, pz + Math.sin(ang) * 1.1);
+      dummy.rotation.set(0, -ang, -0.28);
+      dummy.updateMatrix();
+      palmLeaf.setMatrixAt(frondIdx++, dummy.matrix);
+    }
   }
   scene.add(palmTrunk);
   scene.add(palmLeaf);

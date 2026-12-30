@@ -24,14 +24,17 @@ const buildingSolids = BARAMUNDA_OSM.buildings
     kind: 'building',
   }));
 
-// Designed street-level Baramunda landmarks & shops (modeled from Street View reference)
+// Designed street-level Baramunda landmarks & shops (120m+ stretch from Maa Kali Temple to Baramunda ISBT)
 const designedSolids = [
   // Maa Kali Temple compound & Odisha Shikhara Temple on north/left side of road near origin
   { id: 'baramunda_temple_hall', x: -10, y: 2.0, z: -13, w: 12, h: 4.0, d: 7, color: 0xe8dfd1, kind: 'temple_hall' },
   { id: 'baramunda_temple_base', x: 3, y: 2.2, z: -13, w: 7, h: 4.4, d: 7, color: 0xf8fafc, kind: 'temple' },
-  // Roadside shops & stalls near Baramunda Bus Stand entrance
-  { id: 'shop_row_1', x: 24, y: 2.1, z: -14, w: 11, h: 4.2, d: 6, color: 0xeadbc8, kind: 'shop' },
-  { id: 'shop_row_2', x: 42, y: 2.1, z: -14, w: 11, h: 4.2, d: 6, color: 0xdbeafe, kind: 'shop' },
+  // Roadside shops & stalls extending 100m+ along Maa Kali Temple Road toward Baramunda Bus Stand
+  { id: 'shop_row_1', x: 24, y: 2.1, z: -13.5, w: 12, h: 4.2, d: 6.5, color: 0xeadbc8, kind: 'shop' },
+  { id: 'shop_row_2', x: 42, y: 2.2, z: -13.5, w: 12, h: 4.4, d: 6.5, color: 0xdbeafe, kind: 'shop' },
+  { id: 'shop_row_3', x: 60, y: 2.1, z: -13.5, w: 12, h: 4.2, d: 6.5, color: 0xfef3c7, kind: 'shop' },
+  { id: 'shop_row_4', x: 78, y: 2.3, z: -13.5, w: 12, h: 4.6, d: 6.5, color: 0xe2e8f0, kind: 'shop' },
+  { id: 'shop_row_5', x: 96, y: 2.2, z: -13.5, w: 12, h: 4.4, d: 6.5, color: 0xfde68a, kind: 'shop' },
   // Baramunda Bus Stand shaded bays
   { id: 'isbt_bay_1', x: 56, y: 2.4, z: 54, w: 18, h: 4.8, d: 7, color: 0xcbd5e1, kind: 'bus_bay' },
   { id: 'isbt_bay_2', x: 56, y: 2.4, z: 74, w: 18, h: 4.8, d: 7, color: 0xcbd5e1, kind: 'bus_bay' },
