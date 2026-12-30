@@ -193,6 +193,7 @@ async function ensureGameClient() {
         document.getElementById('hud-timer').textContent = formatTimer(info.timeRemaining);
       }
       const driveBtn = document.getElementById('btn-drive');
+      const touchActionsEl = driveBtn?.closest('.touch-actions');
       const driveLbl = document.getElementById('btn-drive-label');
       const drivePadL = document.getElementById('drive-pad-left');
       const drivePadR = document.getElementById('drive-pad-right');
@@ -201,12 +202,14 @@ async function ensureGameClient() {
 
       if (info.isDriving) {
         driveBtn.classList.remove('hidden');
+        touchActionsEl?.classList.add('driving-mode');
         if (driveLbl) driveLbl.textContent = 'EXIT';
         drivePadL?.classList.remove('hidden');
         drivePadR?.classList.remove('hidden');
         joyZone?.classList.add('hidden');
         onFootBtns.forEach((b) => b.classList.add('hidden'));
       } else {
+        touchActionsEl?.classList.remove('driving-mode');
         drivePadL?.classList.add('hidden');
         drivePadR?.classList.add('hidden');
         joyZone?.classList.remove('hidden');
@@ -241,15 +244,21 @@ async function ensureGameClient() {
         const scale = 0.72;
         const toMx = (wx) => r + (wx - info.playerPos.x) * scale;
         const toMz = (wz) => r + (wz - info.playerPos.z) * scale;
-        // Main Baramunda Corridor & ISBT loop road
+        // Main Baramunda Corridor & South U-Turn Loop (Google Earth blue-marked road)
         ctx.strokeStyle = '#64748b';
         ctx.lineWidth = 9;
         ctx.beginPath();
-        ctx.moveTo(toMx(-62), toMz(0));
-        ctx.lineTo(toMx(125), toMz(0));
-        ctx.moveTo(toMx(38), toMz(0));
-        ctx.lineTo(toMx(38), toMz(65));
+        ctx.moveTo(toMx(-58), toMz(0));
+        ctx.lineTo(toMx(89), toMz(0));
         ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(toMx(89), toMz(0), 6, 0, Math.PI * 2);
+        ctx.fillStyle = '#64748b';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(toMx(89), toMz(0), 2.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#22c55e';
+        ctx.fill();
         // Vehicle blips
         for (const v of info.minimapVehicles || []) {
           ctx.fillStyle = v.type === 'ama_bus' ? '#22c55e' : v.type === 'suv' ? '#ef4444' : '#facc15';

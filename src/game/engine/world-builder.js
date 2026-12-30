@@ -419,10 +419,10 @@ export function buildBhubaneswarWorld(scene) {
   scene.add(buildParkedBus(50, 62, Math.PI / 2, true));
   scene.add(buildParkedBus(64, 62, Math.PI / 2, false));
 
-  // Visible road-end traffic barricades (gate_west & gate_east) bounding the playable Baramunda corridor
+  // Visible road-end traffic barricades & South U-Turn Loop Island (Google Earth blue-marked road)
   const barrierMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.6 });
   const stripeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 });
-  for (const gx of [-58.6, 102.6]) {
+  for (const gx of [-58.6, 98.6]) {
     for (let bz = -6.0; bz <= 6.0; bz += 2.4) {
       const b = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.05, 1.9), Math.round(bz) % 2 === 0 ? barrierMat : stripeWhiteMat);
       b.position.set(gx, 0.55, bz);
@@ -430,6 +430,41 @@ export function buildBhubaneswarWorld(scene) {
       scene.add(b);
     }
   }
+
+  // Rounded U-turn paved loop apron & landscaped central island at x = 89, z = 0
+  const uturnApron = new THREE.Mesh(
+    new THREE.CircleGeometry(8.2, 28),
+    new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.82 })
+  );
+  uturnApron.rotation.x = -Math.PI / 2;
+  uturnApron.position.set(89, 0.036, 0);
+  uturnApron.receiveShadow = true;
+  scene.add(uturnApron);
+
+  const islandCurb = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.15, 2.25, 0.24, 20),
+    new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 })
+  );
+  islandCurb.position.set(89, 0.12, 0);
+  islandCurb.receiveShadow = true;
+  const islandGrass = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.9, 1.9, 0.26, 20),
+    new THREE.MeshStandardMaterial({ color: 0x2f7d32, roughness: 0.85 })
+  );
+  islandGrass.position.set(89, 0.14, 0);
+  const islandTrunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.14, 0.2, 2.6, 8),
+    new THREE.MeshStandardMaterial({ color: 0x5c4636, roughness: 0.9 })
+  );
+  islandTrunk.position.set(89, 1.4, 0);
+  islandTrunk.castShadow = true;
+  const islandCrown = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(1.4, 1),
+    new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 0.85, flatShading: true })
+  );
+  islandCrown.position.set(89, 3.0, 0);
+  islandCrown.castShadow = true;
+  scene.add(islandCurb, islandGrass, islandTrunk, islandCrown);
 
   // Potted terracotta street planters along the Baramunda sidewalks
   const potMat = new THREE.MeshStandardMaterial({ color: 0x9a4626, roughness: 0.85 });

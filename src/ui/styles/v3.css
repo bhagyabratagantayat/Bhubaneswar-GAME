@@ -332,7 +332,14 @@
   accent-color: var(--saffron);
 }
 
+.touch-actions.driving-mode {
+  bottom: calc(92px + env(safe-area-inset-bottom, 0px) + var(--hud-btn-offset-y, 0px));
+}
+
 @media (max-height: 520px) and (orientation: landscape) {
+  .touch-actions.driving-mode {
+    bottom: calc(84px + var(--hud-btn-offset-y, 0px));
+  }
   .gta-minimap {
     top: 52px;
     left: 12px;

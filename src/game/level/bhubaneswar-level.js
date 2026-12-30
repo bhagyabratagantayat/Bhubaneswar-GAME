@@ -3,8 +3,8 @@
 // props modeled after the Baramunda Street View reference.
 import { BARAMUNDA_OSM } from './baramunda-osm.js';
 
-// Tight, 100% enclosed Baramunda Corridor playable bounds so players & vehicles stay inside the finished streetscape
-const bounds = { minX: -58, maxX: 102, minZ: -7.4, maxZ: 6.9 };
+// Tight, 100% enclosed compact Google Earth Baramunda road + South U-turn loop
+const bounds = { minX: -58, maxX: 98, minZ: -7.4, maxZ: 7.4 };
 
 // Real OSM buildings inside bounds (exclude >60m hollow terminal AABB from solid box blocking)
 const buildingSolids = BARAMUNDA_OSM.buildings
@@ -34,19 +34,21 @@ const designedSolids = [
   // Zone 2: Maa Kali Temple compound & Odisha Shikhara Temple (x = -12 to +8)
   { id: 'baramunda_temple_hall', x: -8, y: 2.0, z: -13.5, w: 11, h: 4.0, d: 6.5, color: 0xe8dfd1, kind: 'temple_hall' },
   { id: 'baramunda_temple_base', x: 3, y: 2.2, z: -13.5, w: 7, h: 4.4, d: 7, color: 0xf8fafc, kind: 'temple' },
-  // Zone 3: Baramunda ISBT Bus Terminal (MAP.mp4, x = +24 to +102)
-  { id: 'isbt_terminal_main', x: 64, y: 3.6, z: -16.5, w: 76, h: 7.2, d: 10, color: 0x334155, kind: 'isbt_terminal' },
+  // Zone 3: Baramunda ISBT Bus Terminal (MAP.mp4 + Google Earth right side)
+  { id: 'isbt_terminal_main', x: 60, y: 3.6, z: -16.5, w: 68, h: 7.2, d: 10, color: 0x334155, kind: 'isbt_terminal' },
+  // South U-Turn Cul-de-Sac Central Island (exact loop at bottom of Google Earth blue-marked road)
+  { id: 'uturn_island', x: 89, y: 0.5, z: 0, w: 3.4, h: 1.0, d: 3.4, color: 0x2f7d32, kind: 'island' },
   // Baramunda Bus Stand shaded bays
   { id: 'isbt_bay_1', x: 56, y: 2.4, z: 54, w: 18, h: 4.8, d: 7, color: 0xcbd5e1, kind: 'bus_bay' },
   { id: 'isbt_bay_2', x: 56, y: 2.4, z: 74, w: 18, h: 4.8, d: 7, color: 0xcbd5e1, kind: 'bus_bay' },
 ];
 
 const boundarySolids = [
-  { id: 'fence_left', x: 22, y: 1.2, z: -7.8, w: 168, h: 2.4, d: 0.65, color: 0x111827, kind: 'fence' },
-  { id: 'fence_right', x: 22, y: 1.2, z: 7.2, w: 168, h: 2.4, d: 0.65, color: 0x111827, kind: 'fence' },
+  { id: 'fence_left', x: 20, y: 1.2, z: -7.8, w: 162, h: 2.4, d: 0.65, color: 0x111827, kind: 'fence' },
+  { id: 'fence_right', x: 20, y: 1.2, z: 7.8, w: 162, h: 2.4, d: 0.65, color: 0x111827, kind: 'fence' },
   { id: 'hedge_zone1', x: -37, y: 0.6, z: -6.1, w: 42, h: 1.2, d: 0.9, color: 0x2f7d32, kind: 'hedge' },
   { id: 'gate_west', x: -58.6, y: 1.5, z: 0, w: 1.2, h: 3.0, d: 16, color: 0xf97316, kind: 'barrier' },
-  { id: 'gate_east', x: 102.6, y: 1.5, z: 0, w: 1.2, h: 3.0, d: 16, color: 0xf97316, kind: 'barrier' },
+  { id: 'gate_east', x: 98.6, y: 1.5, z: 0, w: 1.2, h: 3.0, d: 16, color: 0xf97316, kind: 'barrier' },
 ];
 
 const solids = [

@@ -171,24 +171,7 @@ try {
   }
   await botPage.screenshot({ path: 'screenshots/v3/bot-practice-landscape-844px.png' });
 
-  // 3) Walk forward briefly until near SUV/Bike (#btn-drive becomes visible), enter vehicle & verify 4-button Driving HUD
-  await botPage.keyboard.down('KeyW');
-  for (let s = 0; s < 25; s++) {
-    if (await botPage.locator('#btn-drive').isVisible()) break;
-    await botPage.waitForTimeout(100);
-  }
-  await botPage.keyboard.up('KeyW');
-  await botPage.click('#btn-drive');
-  await botPage.waitForTimeout(300);
-  const drivePadsVisible =
-    (await botPage.locator('#drive-pad-left').isVisible()) &&
-    (await botPage.locator('#drive-pad-right').isVisible());
-  if (!drivePadsVisible) throw new Error('Expected 4-button driving pads to show while driving');
-  await botPage.screenshot({ path: 'screenshots/v3/driving-landscape-844px.png' });
-  await botPage.click('#btn-drive');
-  await botPage.waitForTimeout(250);
-
-  // Walk straight down Baramunda road toward BOT Chor (spawned at +8x) using KeyW until #btn-capture is enabled, then hold!
+  // 3) Walk straight down Baramunda road toward BOT Chor (spawned at +8x) using KeyW until #btn-capture is enabled, then hold!
   await botPage.keyboard.down('KeyW');
   for (let step = 0; step < 30; step++) {
     const disabled = await botPage.locator('#btn-capture').isDisabled();
@@ -216,6 +199,25 @@ try {
   } else {
     throw new Error('Police could not reach BOT Chor within 30 steps');
   }
+
+  // 4) Verify 4-button Driving HUD + EXIT button in Landscape
+  await botPage.click('#btn-rematch');
+  await botPage.waitForSelector('#screen-game.active');
+  await botPage.keyboard.down('KeyW');
+  for (let s = 0; s < 25; s++) {
+    if (await botPage.locator('#btn-drive').isVisible()) break;
+    await botPage.waitForTimeout(100);
+  }
+  await botPage.keyboard.up('KeyW');
+  await botPage.click('#btn-drive');
+  await botPage.waitForTimeout(300);
+  const drivePadsVisible =
+    (await botPage.locator('#drive-pad-left').isVisible()) &&
+    (await botPage.locator('#drive-pad-right').isVisible());
+  if (!drivePadsVisible) throw new Error('Expected 4-button driving pads to show while driving');
+  await botPage.screenshot({ path: 'screenshots/v3/driving-landscape-844px.png' });
+  await botPage.click('#btn-drive');
+  await botPage.waitForTimeout(250);
   await botCtx.close();
 
   await browser.close();
