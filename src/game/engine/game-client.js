@@ -28,7 +28,7 @@ export async function createGameClient({
     65,
     canvasContainer.clientWidth / Math.max(1, canvasContainer.clientHeight),
     0.1,
-    180
+    420
   );
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });

@@ -2,8 +2,9 @@
 // for Baramunda Bus Stand & Maa Kali Temple Road, Bhubaneswar.
 import { writeFileSync } from 'node:fs';
 
-const BBOX = '20.2725,85.7895,20.2775,85.7960'; // ~550m x 680m Baramunda ISBT & Maa Kali Temple district
-const ORIGIN = { lat: 20.2748122, lng: 85.7924945 }; // Exact Street View reference coordinate
+const BBOX = '20.2540,85.7760,20.2840,85.8020'; // Khandagiri Square -> Baramunda ISBT -> Fire Station Square (NH-16)
+const BARAMUNDA_BBOX = '20.2725,85.7895,20.2775,85.7960';
+const ORIGIN = { lat: 20.2748122, lng: 85.7924945 }; // Baramunda Street View reference coordinate
 const METERS_PER_DEG_LAT = 111320;
 const METERS_PER_DEG_LNG = Math.cos((ORIGIN.lat * Math.PI) / 180) * 111320;
 
@@ -15,13 +16,15 @@ function toWorld(lat, lng) {
 }
 
 const query = `
-[out:json][timeout:30];
+[out:json][timeout:45];
 (
-  way["building"](${BBOX});
-  way["highway"~"motorway|trunk|primary|secondary|tertiary|residential|service|unclassified|pedestrian|footway"](${BBOX});
-  way["leisure"~"park|garden|playground"](${BBOX});
-  way["amenity"="bus_station"](${BBOX});
-  node["name"](${BBOX});
+  way["building"](${BARAMUNDA_BBOX});
+  way["building"]["name"](${BBOX});
+  way["highway"~"trunk|trunk_link|primary|primary_link"](${BBOX});
+  way["leisure"~"park|garden|playground"](${BARAMUNDA_BBOX});
+  way["amenity"="bus_station"](${BARAMUNDA_BBOX});
+  node["name"]["amenity"~"bus_station|hospital|fuel|police|place_of_worship"](${BBOX});
+  node["highway"="traffic_signals"](${BBOX});
 );
 out body;
 >;
@@ -146,13 +149,13 @@ for (const el of data.elements) {
 const out = {
   meta: {
     city: 'Bhubaneswar, Odisha, India',
-    district: 'Baramunda Bus Stand & Maa Kali Temple Road',
+    district: 'NH-16 Corridor: Khandagiri Square — Baramunda ISBT — Fire Station Square',
     source: 'OpenStreetMap contributors via Overpass API',
     attribution: '© OpenStreetMap contributors',
     origin: ORIGIN,
     bbox: BBOX,
     scale: '1 world unit = 1 meter',
-    bounds: { minX: -260, maxX: 260, minZ: -260, maxZ: 260 },
+    bounds: { minX: -1550, maxX: 850, minZ: -950, maxZ: 2150 },
   },
   buildings,
   roads,

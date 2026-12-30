@@ -1,8 +1,8 @@
 import { POLICE_SVG, CHOR_SVG, SKYLINE_SVG } from '../../public/js/assets.js';
 import { GAME_CONFIG } from '../game/config/game-config.js';
+import { createGameClient } from '../game/engine/game-client.js';
 import { LEVEL_DATA } from '../game/level/bhubaneswar-level.js';
 import { createInputController } from '../game/input/controls.js';
-import { createGameClient } from '../game/engine/game-client.js';
 import { createV3Room, joinV3Room, connectSeat, reconnectRoom } from '../network/colyseus-client.js';
 import { createPlatformAdapter } from './platform.js';
 
@@ -241,23 +241,27 @@ async function ensureGameClient() {
         ctx.clip();
         ctx.fillStyle = '#1e293b';
         ctx.fillRect(0, 0, 112, 112);
-        const scale = 0.72;
+        const scale = 0.28;
         const toMx = (wx) => r + (wx - info.playerPos.x) * scale;
         const toMz = (wz) => r + (wz - info.playerPos.z) * scale;
-        // Main Baramunda Corridor & South U-Turn Loop (Google Earth blue-marked road)
+        // Real OpenStreetMap NH-16 Highway roads (Khandagiri <-> Baramunda <-> Fire Station)
         ctx.strokeStyle = '#64748b';
-        ctx.lineWidth = 9;
+        ctx.lineWidth = 4;
         ctx.beginPath();
+        for (const road of LEVEL_DATA.roads) {
+          if (!road.points || road.points.length < 2) continue;
+          ctx.moveTo(toMx(road.points[0].x), toMz(road.points[0].z));
+          for (let i = 1; i < road.points.length; i++) {
+            ctx.lineTo(toMx(road.points[i].x), toMz(road.points[i].z));
+          }
+        }
+        // Baramunda Service Road + South U-Turn Loop
         ctx.moveTo(toMx(-58), toMz(0));
         ctx.lineTo(toMx(89), toMz(0));
         ctx.stroke();
         ctx.beginPath();
-        ctx.arc(toMx(89), toMz(0), 6, 0, Math.PI * 2);
+        ctx.arc(toMx(89), toMz(0), 4, 0, Math.PI * 2);
         ctx.fillStyle = '#64748b';
-        ctx.fill();
-        ctx.beginPath();
-        ctx.arc(toMx(89), toMz(0), 2.2, 0, Math.PI * 2);
-        ctx.fillStyle = '#22c55e';
         ctx.fill();
         // Vehicle blips
         for (const v of info.minimapVehicles || []) {

@@ -28,7 +28,7 @@ function makeSimPlayer(role = 'police', x = 0, y = 0, z = 0) {
 describe('V3 Real OSM Baramunda Simulation & Rules', () => {
   it('loads real OSM Baramunda roads, buildings, bus stand, and clear spawns', () => {
     expect(LEVEL_DATA.buildings.length).toBeGreaterThanOrEqual(4);
-    expect(LEVEL_DATA.roads.length).toBeGreaterThan(50);
+    expect(LEVEL_DATA.roads.length).toBeGreaterThanOrEqual(30);
     expect(LEVEL_DATA.parks.length).toBeGreaterThanOrEqual(3);
     expect(LEVEL_DATA.initialVehicles.length).toBeGreaterThanOrEqual(4);
 

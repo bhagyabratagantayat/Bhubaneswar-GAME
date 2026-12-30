@@ -3,12 +3,12 @@
 // props modeled after the Baramunda Street View reference.
 import { BARAMUNDA_OSM } from './baramunda-osm.js';
 
-// Tight, 100% enclosed compact Google Earth Baramunda road + South U-turn loop
-const bounds = { minX: -58, maxX: 98, minZ: -7.4, maxZ: 7.4 };
+// Full OpenStreetMap NH-16 Corridor bounds: Khandagiri Square -> Baramunda ISBT -> Fire Station Square
+const { bounds } = BARAMUNDA_OSM.meta;
 
-// Real OSM buildings inside bounds (exclude >60m hollow terminal AABB from solid box blocking)
+// Real OSM buildings inside NH-16 corridor bounds (exclude >60m hollow terminal AABB from solid box blocking)
 const buildingSolids = BARAMUNDA_OSM.buildings
-  .filter((b) => Math.abs(b.x) <= 240 && Math.abs(b.z) <= 240)
+  .filter((b) => b.x >= bounds.minX && b.x <= bounds.maxX && b.z >= bounds.minZ && b.z <= bounds.maxZ)
   .map((b) => ({
     id: `osm_b_${b.osmId}`,
     osmId: b.osmId,
@@ -44,11 +44,11 @@ const designedSolids = [
 ];
 
 const boundarySolids = [
-  { id: 'fence_left', x: 20, y: 1.2, z: -7.8, w: 162, h: 2.4, d: 0.65, color: 0x111827, kind: 'fence' },
-  { id: 'fence_right', x: 20, y: 1.2, z: 7.8, w: 162, h: 2.4, d: 0.65, color: 0x111827, kind: 'fence' },
+  { id: 'wall_n', x: -350, y: 2.5, z: bounds.minZ - 1, w: 2420, h: 5, d: 2, color: 0x475569, kind: 'boundary' },
+  { id: 'wall_s', x: -350, y: 2.5, z: bounds.maxZ + 1, w: 2420, h: 5, d: 2, color: 0x475569, kind: 'boundary' },
+  { id: 'wall_w', x: bounds.minX - 1, y: 2.5, z: 600, w: 2, h: 5, d: 3120, color: 0x475569, kind: 'boundary' },
+  { id: 'wall_e', x: bounds.maxX + 1, y: 2.5, z: 600, w: 2, h: 5, d: 3120, color: 0x475569, kind: 'boundary' },
   { id: 'hedge_zone1', x: -37, y: 0.6, z: -6.1, w: 42, h: 1.2, d: 0.9, color: 0x2f7d32, kind: 'hedge' },
-  { id: 'gate_west', x: -58.6, y: 1.5, z: 0, w: 1.2, h: 3.0, d: 16, color: 0xf97316, kind: 'barrier' },
-  { id: 'gate_east', x: 98.6, y: 1.5, z: 0, w: 1.2, h: 3.0, d: 16, color: 0xf97316, kind: 'barrier' },
 ];
 
 const solids = [

@@ -146,10 +146,10 @@ export function buildBhubaneswarWorld(scene) {
   scene.background = new THREE.Color(0x9bc4eb);
   scene.fog = new THREE.FogExp2(0xb7d4ef, 0.0028);
 
-  // Warm sunlit Odisha laterite earth ground
+  // Warm sunlit Odisha laterite earth ground spanning Khandagiri -> Baramunda -> Fire Station (NH-16)
   const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(580, 580),
-    new THREE.MeshStandardMaterial({ map: createLateriteDirtTexture(52, 52), roughness: 0.94, metalness: 0.02 })
+    new THREE.PlaneGeometry(4600, 4600),
+    new THREE.MeshStandardMaterial({ map: createLateriteDirtTexture(320, 320), roughness: 0.94, metalness: 0.02 })
   );
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
@@ -182,12 +182,12 @@ export function buildBhubaneswarWorld(scene) {
   rightPark.receiveShadow = true;
   scene.add(rightPark);
 
-  // Real OSM Roads (sunlit grey asphalt)
-  const roadMatMajor = new THREE.MeshLambertMaterial({ color: 0x454a52, side: THREE.DoubleSide });
-  const roadMatMinor = new THREE.MeshLambertMaterial({ color: 0x565c66, side: THREE.DoubleSide });
+  // Real OSM NH-16 Roads (Khandagiri Square <-> Baramunda ISBT <-> Fire Station Square)
+  const roadMatMajor = new THREE.MeshStandardMaterial({ color: 0x474c54, roughness: 0.82, metalness: 0.05, side: THREE.DoubleSide });
+  const roadMatMinor = new THREE.MeshStandardMaterial({ color: 0x565c66, roughness: 0.85, side: THREE.DoubleSide });
   for (const r of LEVEL_DATA.roads) {
     const isMajor = r.kind === 'primary' || r.kind === 'secondary' || r.kind === 'trunk';
-    const width = isMajor ? 9.5 : r.kind === 'tertiary' ? 7.5 : 5.2;
+    const width = isMajor ? 12.0 : r.kind === 'trunk_link' || r.kind === 'primary_link' ? 8.0 : 6.0;
     const geo = buildRoadRibbonGeometry(r.points, width, 0.03);
     const mesh = new THREE.Mesh(geo, isMajor ? roadMatMajor : roadMatMinor);
     mesh.receiveShadow = true;
@@ -419,17 +419,7 @@ export function buildBhubaneswarWorld(scene) {
   scene.add(buildParkedBus(50, 62, Math.PI / 2, true));
   scene.add(buildParkedBus(64, 62, Math.PI / 2, false));
 
-  // Visible road-end traffic barricades & South U-Turn Loop Island (Google Earth blue-marked road)
-  const barrierMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.6 });
-  const stripeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 });
-  for (const gx of [-58.6, 98.6]) {
-    for (let bz = -6.0; bz <= 6.0; bz += 2.4) {
-      const b = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.05, 1.9), Math.round(bz) % 2 === 0 ? barrierMat : stripeWhiteMat);
-      b.position.set(gx, 0.55, bz);
-      b.castShadow = true;
-      scene.add(b);
-    }
-  }
+  // South U-Turn Loop Island (road ends stay open to connect onto NH-16 Khandagiri <-> Fire Station)
 
   // Rounded U-turn paved loop apron & landscaped central island at x = 89, z = 0
   const uturnApron = new THREE.Mesh(
