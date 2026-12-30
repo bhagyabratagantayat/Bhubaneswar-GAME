@@ -117,7 +117,7 @@ try {
       await p.waitForSelector('#screen-game.active');
     }
 
-    // Wait for 3D Rapier + Three.js to render and exercise movement controls
+    // Wait for 3D Rapier + Three.js to render and exercise movement + driving controls
     await pages[0].waitForTimeout(1500);
     await pages[0].keyboard.down('KeyW');
     await pages[0].keyboard.down('ShiftLeft');
@@ -128,6 +128,18 @@ try {
     await pages[0].keyboard.up('KeyW');
 
     if (playerCount === 4) {
+      // Find a player who is Police near car_1/auto_1 or enter vehicle if nearby
+      for (const p of pages) {
+        const driveVisible = await p.locator('#btn-drive:not(.hidden)').count();
+        if (driveVisible > 0) {
+          await p.keyboard.press('KeyF');
+          await p.waitForTimeout(250);
+          await p.keyboard.down('KeyW');
+          await p.waitForTimeout(700);
+          await p.keyboard.up('KeyW');
+          break;
+        }
+      }
       await checkNoOverflow(pages[1], 'Game 3D');
       await pages[1].screenshot({ path: 'screenshots/v3/game-375px.png' });
       await pages[0].screenshot({ path: 'screenshots/v3/game-1280px.png' });
@@ -148,15 +160,13 @@ try {
   await botPage.waitForTimeout(1000);
   await botPage.screenshot({ path: 'screenshots/v3/bot-practice-375px.png' });
 
-  // Walk toward BOT Chor (spawned at +6x, -8z) using WASD until #btn-capture is enabled, then hold for 1.6s!
-  await botPage.keyboard.down('KeyD');
+  // Walk straight down Baramunda road toward BOT Chor (spawned at +8x) using KeyW until #btn-capture is enabled, then hold!
   await botPage.keyboard.down('KeyW');
   for (let step = 0; step < 30; step++) {
     const disabled = await botPage.locator('#btn-capture').isDisabled();
     if (!disabled) break;
     await botPage.waitForTimeout(120);
   }
-  await botPage.keyboard.up('KeyD');
   await botPage.keyboard.up('KeyW');
 
   const isStillDisabled = await botPage.locator('#btn-capture').isDisabled();

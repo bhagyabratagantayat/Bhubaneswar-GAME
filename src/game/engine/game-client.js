@@ -191,7 +191,7 @@ export async function createGameClient({
       localTimer = GAME_CONFIG.MATCH_DURATION_SEC;
       botCaptureHoldStart = 0;
       const botRole = role === 'police' ? 'chor' : 'police';
-      const botSpawn = { x: spawn.x + 6, y: spawn.y, z: spawn.z - 8 };
+      const botSpawn = { x: spawn.x + 8, y: spawn.y, z: spawn.z };
       const botModel = createCharacterModel(botRole, `${botRole.toUpperCase()} (BOT)`);
       botModel.group.position.set(botSpawn.x, botSpawn.y, botSpawn.z);
       scene.add(botModel.group);
@@ -528,7 +528,6 @@ export async function createGameClient({
       const diff = Math.atan2(Math.sin(targetCamYaw - camYaw), Math.cos(targetCamYaw - camYaw));
       camYaw += diff * Math.min(1, dt * 3.5);
     }
-    const camDist = 6.0;
     const lookX = localPos.x;
     const lookY = localPos.y + 1.35;
     const lookZ = localPos.z;

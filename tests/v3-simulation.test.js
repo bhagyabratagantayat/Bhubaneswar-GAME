@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { stepPlayerSimulation } from '../server/src/simulation/movement.js';
+import { stepVehicleSimulation } from '../server/src/simulation/vehicle-physics.js';
 import { validateCapture } from '../server/src/simulation/capture.js';
 import { hasLineOfSight } from '../server/src/simulation/collision.js';
 import { GAME_CONFIG } from '../src/game/config/game-config.js';
@@ -24,22 +25,39 @@ function makeSimPlayer(role = 'police', x = 0, y = 0, z = 0) {
   };
 }
 
-describe('V3 Real OSM Bhubaneswar Simulation & Rules', () => {
-  it('loads real OSM Bhubaneswar buildings, roads, landmarks, and clear spawns', () => {
-    expect(LEVEL_DATA.buildings.length).toBeGreaterThan(50);
-    expect(LEVEL_DATA.roads.length).toBeGreaterThan(30);
-    expect(LEVEL_DATA.landmarks.length).toBeGreaterThan(10);
+describe('V3 Real OSM Baramunda Simulation & Rules', () => {
+  it('loads real OSM Baramunda roads, buildings, bus stand, and clear spawns', () => {
+    expect(LEVEL_DATA.buildings.length).toBeGreaterThanOrEqual(4);
+    expect(LEVEL_DATA.roads.length).toBeGreaterThan(50);
+    expect(LEVEL_DATA.parks.length).toBeGreaterThanOrEqual(3);
+    expect(LEVEL_DATA.initialVehicles.length).toBeGreaterThanOrEqual(4);
 
-    // Every spawn must be clear of all OSM building AABBs
+    // Every spawn must be clear of all solid collision boxes
     const allSpawns = [LEVEL_DATA.spawns.chor, ...LEVEL_DATA.spawns.police];
     for (const sp of allSpawns) {
-      for (const b of LEVEL_DATA.buildings) {
+      for (const b of LEVEL_DATA.solids) {
+        if (b.kind === 'boundary') continue;
         const inside =
           Math.abs(sp.x - b.x) < b.w / 2 + GAME_CONFIG.PLAYER_RADIUS &&
           Math.abs(sp.z - b.z) < b.d / 2 + GAME_CONFIG.PLAYER_RADIUS;
         expect(inside).toBe(false);
       }
     }
+  });
+
+  it('accelerates, steers, and collides White Sedan Car and Auto-Rickshaw', () => {
+    const car = { id: 'car_1', type: 'car', x: 8, z: 1.5, yaw: Math.PI / 2, speed: 0 };
+    for (let i = 0; i < 20; i++) {
+      stepVehicleSimulation(car, { throttle: -1, steer: 0.4 }, 0.05);
+    }
+    expect(car.speed).toBeGreaterThan(8);
+    expect(car.x).toBeGreaterThan(10);
+
+    const auto = { id: 'auto_1', type: 'auto', x: -12, z: -4.2, yaw: 0, speed: 0 };
+    for (let i = 0; i < 15; i++) {
+      stepVehicleSimulation(auto, { throttle: -1, steer: -0.5 }, 0.05);
+    }
+    expect(auto.speed).toBeGreaterThan(5);
   });
 
   it('moves, sprints (draining stamina), jumps, crouches, and slides', () => {

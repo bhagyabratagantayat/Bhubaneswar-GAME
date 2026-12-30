@@ -308,25 +308,25 @@ export function buildBhubaneswarWorld(scene) {
   scene.add(poleMesh);
   scene.add(armMesh);
 
-  // Lush Green Avenue Trees (right park) + Tall Coconut Palms (behind temple)
+  // Lush Green Avenue Trees (right park) — high canopy (>=3.2m) so characters & camera stay clear
   const treeCount = 40;
   const trunkMesh = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.18, 0.28, 2.2, 6),
+    new THREE.CylinderGeometry(0.16, 0.24, 3.2, 6),
     new THREE.MeshLambertMaterial({ color: 0x5c4033 }),
     treeCount
   );
   const crownMesh = new THREE.InstancedMesh(
-    new THREE.DodecahedronGeometry(1.75, 1),
+    new THREE.DodecahedronGeometry(1.45, 1),
     new THREE.MeshLambertMaterial({ color: 0x2f7d32 }),
     treeCount
   );
   for (let i = 0; i < treeCount; i++) {
     const tx = -34 + (i % 20) * 4.5;
-    const tz = i < 20 ? 9.5 : 13.5;
-    dummy.position.set(tx, 1.1, tz);
+    const tz = i < 20 ? 10.5 : 14.5;
+    dummy.position.set(tx, 1.6, tz);
     dummy.updateMatrix();
     trunkMesh.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(tx, 3.1, tz);
+    dummy.position.set(tx, 4.3, tz);
     dummy.updateMatrix();
     crownMesh.setMatrixAt(i, dummy.matrix);
   }
