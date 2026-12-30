@@ -1,51 +1,71 @@
-// Real OpenStreetMap Bhubaneswar district (Raj Mahal / Market Building / Unit 2).
-// Converts real OSM building footprints, road segments, and landmarks into shared
-// Three.js + Rapier + Colyseus collision & chunked world data.
-import { BHUBANESWAR_OSM } from './bhubaneswar-osm.js';
+// Real OpenStreetMap Baramunda Bus Stand & Maa Kali Temple Road district (Bhubaneswar).
+// Combines real OSM road network, bus station/parks, and buildings with street-level
+// props modeled after the Baramunda Street View reference.
+import { BARAMUNDA_OSM } from './baramunda-osm.js';
 
-const { bounds } = BHUBANESWAR_OSM.meta;
+const { bounds } = BARAMUNDA_OSM.meta;
 
-const buildingSolids = BHUBANESWAR_OSM.buildings
-  .filter((b) => Math.abs(b.x) <= 210 && Math.abs(b.z) <= 210)
+// Real OSM buildings inside bounds (exclude >60m hollow terminal AABB from solid box blocking)
+const buildingSolids = BARAMUNDA_OSM.buildings
+  .filter((b) => Math.abs(b.x) <= 240 && Math.abs(b.z) <= 240)
   .map((b) => ({
-  id: `osm_b_${b.osmId}`,
-  osmId: b.osmId,
-  name: b.name,
-  x: b.x,
-  y: b.h / 2,
-  z: b.z,
-  w: b.w,
-  h: b.h,
-  d: b.d,
-  polygon: b.polygon,
-  color: b.osmId % 2 === 0 ? 0xd9cbb8 : 0xc2b09c, // Warm Bhubaneswar sandstone/plaster
-  kind: 'building',
-}));
+    id: `osm_b_${b.osmId}`,
+    osmId: b.osmId,
+    name: b.name,
+    x: b.x,
+    y: b.h / 2,
+    z: b.z,
+    w: b.w,
+    h: b.h,
+    d: b.d,
+    isHollowComplex: b.w > 60 && b.d > 60,
+    polygon: b.polygon,
+    color: b.osmId % 2 === 0 ? 0xe5d8c5 : 0xd3c2ab,
+    kind: 'building',
+  }));
 
-const boundarySolids = [
-  { id: 'wall_n', x: 0, y: 2.5, z: bounds.minZ - 0.5, w: 442, h: 5, d: 1, color: 0x334155, kind: 'boundary' },
-  { id: 'wall_s', x: 0, y: 2.5, z: bounds.maxZ + 0.5, w: 442, h: 5, d: 1, color: 0x334155, kind: 'boundary' },
-  { id: 'wall_w', x: bounds.minX - 0.5, y: 2.5, z: 0, w: 1, h: 5, d: 442, color: 0x334155, kind: 'boundary' },
-  { id: 'wall_e', x: bounds.maxX + 0.5, y: 2.5, z: 0, w: 1, h: 5, d: 442, color: 0x334155, kind: 'boundary' },
+// Designed street-level Baramunda landmarks & shops (modeled from Street View reference)
+const designedSolids = [
+  // Maa Kali Temple compound & Odisha Shikhara Temple on north/left side of road near origin
+  { id: 'baramunda_temple_hall', x: -10, y: 2.0, z: -13, w: 12, h: 4.0, d: 7, color: 0xe8dfd1, kind: 'temple_hall' },
+  { id: 'baramunda_temple_base', x: 3, y: 2.2, z: -13, w: 7, h: 4.4, d: 7, color: 0xf8fafc, kind: 'temple' },
+  // Roadside shops & stalls near Baramunda Bus Stand entrance
+  { id: 'shop_row_1', x: 24, y: 2.1, z: -14, w: 11, h: 4.2, d: 6, color: 0xeadbc8, kind: 'shop' },
+  { id: 'shop_row_2', x: 42, y: 2.1, z: -14, w: 11, h: 4.2, d: 6, color: 0xdbeafe, kind: 'shop' },
+  // Baramunda Bus Stand shaded bays
+  { id: 'isbt_bay_1', x: 56, y: 2.4, z: 54, w: 18, h: 4.8, d: 7, color: 0xcbd5e1, kind: 'bus_bay' },
+  { id: 'isbt_bay_2', x: 56, y: 2.4, z: 74, w: 18, h: 4.8, d: 7, color: 0xcbd5e1, kind: 'bus_bay' },
 ];
 
-const solids = [...boundarySolids, ...buildingSolids];
+const boundarySolids = [
+  { id: 'wall_n', x: 0, y: 2.5, z: bounds.minZ - 0.5, w: 522, h: 5, d: 1, color: 0x475569, kind: 'boundary' },
+  { id: 'wall_s', x: 0, y: 2.5, z: bounds.maxZ + 0.5, w: 522, h: 5, d: 1, color: 0x475569, kind: 'boundary' },
+  { id: 'wall_w', x: bounds.minX - 0.5, y: 2.5, z: 0, w: 1, h: 5, d: 522, color: 0x475569, kind: 'boundary' },
+  { id: 'wall_e', x: bounds.maxX + 0.5, y: 2.5, z: 0, w: 1, h: 5, d: 522, color: 0x475569, kind: 'boundary' },
+];
+
+const solids = [
+  ...boundarySolids,
+  ...buildingSolids.filter((b) => !b.isHollowComplex),
+  ...designedSolids,
+];
 
 function isClear(x, z, margin = 2.5) {
-  if (x < bounds.minX + 10 || x > bounds.maxX - 10 || z < bounds.minZ + 10 || z > bounds.maxZ - 10) {
+  if (x < bounds.minX + 12 || x > bounds.maxX - 12 || z < bounds.minZ + 12 || z > bounds.maxZ - 12) {
     return false;
   }
-  for (const b of buildingSolids) {
-    if (Math.abs(x - b.x) < b.w / 2 + margin && Math.abs(z - b.z) < b.d / 2 + margin) {
+  for (const s of solids) {
+    if (s.kind === 'boundary') continue;
+    if (Math.abs(x - s.x) < s.w / 2 + margin && Math.abs(z - s.z) < s.d / 2 + margin) {
       return false;
     }
   }
   return true;
 }
 
-// Collect candidate spawn points directly from real OSM road nodes
+// Collect real OSM road points for spawns
 const roadCandidates = [];
-for (const r of BHUBANESWAR_OSM.roads) {
+for (const r of BARAMUNDA_OSM.roads) {
   for (const pt of r.points) {
     if (isClear(pt.x, pt.z, 2.5)) {
       roadCandidates.push(pt);
@@ -57,33 +77,45 @@ function pickClearNear(targetX, targetZ, exclude = []) {
   let best = null;
   let bestDist = Infinity;
   for (const pt of roadCandidates) {
-    if (exclude.some((e) => Math.hypot(pt.x - e.x, pt.z - e.z) < 8)) continue;
+    if (exclude.some((e) => Math.hypot(pt.x - e.x, pt.z - e.z) < 10)) continue;
     const d = Math.hypot(pt.x - targetX, pt.z - targetZ);
     if (d < bestDist) {
       bestDist = d;
       best = pt;
     }
   }
-  return best ? { x: best.x, y: 0.2, z: best.z } : { x: 0, y: 0.2, z: 0 };
+  return best ? { x: best.x, y: 0.2, z: best.z } : { x: targetX, y: 0.2, z: targetZ };
 }
 
-const chorSpawn = pickClearNear(-45, -45);
-const policeSpawn1 = pickClearNear(40, 40, [chorSpawn]);
-const policeSpawn2 = pickClearNear(55, 25, [chorSpawn, policeSpawn1]);
-const policeSpawn3 = pickClearNear(25, 55, [chorSpawn, policeSpawn1, policeSpawn2]);
+// Police spawn right near Baramunda Street View reference (0, 0) facing the temple/road;
+// Chor spawns down the road near Baramunda Bus Stand loop.
+const policeSpawn1 = pickClearNear(-6, 0);
+const policeSpawn2 = pickClearNear(18, 2, [policeSpawn1]);
+const policeSpawn3 = pickClearNear(-24, 4, [policeSpawn1, policeSpawn2]);
+const chorSpawn = pickClearNear(48, 36, [policeSpawn1, policeSpawn2, policeSpawn3]);
+
+// Initial driveable vehicles placed along real Baramunda roads
+const initialVehicles = [
+  { id: 'car_1', type: 'car', x: 8, y: 0, z: 1.5, yaw: Math.PI / 2 },       // White Sedan Car near temple road
+  { id: 'auto_1', type: 'auto', x: -12, y: 0, z: -4.2, yaw: Math.PI / 2 },   // Green/Yellow Auto-Rickshaw parked left
+  { id: 'auto_2', type: 'auto', x: -19, y: 0, z: -4.2, yaw: Math.PI / 2 },   // Second Auto-Rickshaw
+  { id: 'car_2', type: 'car', x: 42, y: 0, z: 42, yaw: 0 },                  // White Sedan near Bus Stand
+  { id: 'auto_3', type: 'auto', x: 36, y: 0, z: 24, yaw: Math.PI },          // Auto near Bus Stand road
+];
 
 export const LEVEL_DATA = {
-  version: '3.2.0-osm',
-  meta: BHUBANESWAR_OSM.meta,
+  version: '4.0.0-baramunda',
+  meta: BARAMUNDA_OSM.meta,
   bounds,
   spawns: {
     chor: chorSpawn,
     police: [policeSpawn1, policeSpawn2, policeSpawn3],
   },
+  initialVehicles,
   solids,
   buildings: buildingSolids,
-  roads: BHUBANESWAR_OSM.roads,
-  parks: BHUBANESWAR_OSM.parks,
-  water: BHUBANESWAR_OSM.water,
-  landmarks: BHUBANESWAR_OSM.landmarks,
+  designedSolids,
+  roads: BARAMUNDA_OSM.roads,
+  parks: BARAMUNDA_OSM.parks,
+  landmarks: BARAMUNDA_OSM.landmarks,
 };
