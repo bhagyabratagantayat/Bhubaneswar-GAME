@@ -3,7 +3,8 @@
 // props modeled after the Baramunda Street View reference.
 import { BARAMUNDA_OSM } from './baramunda-osm.js';
 
-const { bounds } = BARAMUNDA_OSM.meta;
+// Tight, 100% enclosed Baramunda Corridor playable bounds so players & vehicles stay inside the finished streetscape
+const bounds = { minX: -58, maxX: 102, minZ: -7.4, maxZ: 6.9 };
 
 // Real OSM buildings inside bounds (exclude >60m hollow terminal AABB from solid box blocking)
 const buildingSolids = BARAMUNDA_OSM.buildings
@@ -41,10 +42,11 @@ const designedSolids = [
 ];
 
 const boundarySolids = [
-  { id: 'wall_n', x: 0, y: 2.5, z: bounds.minZ - 0.5, w: 522, h: 5, d: 1, color: 0x475569, kind: 'boundary' },
-  { id: 'wall_s', x: 0, y: 2.5, z: bounds.maxZ + 0.5, w: 522, h: 5, d: 1, color: 0x475569, kind: 'boundary' },
-  { id: 'wall_w', x: bounds.minX - 0.5, y: 2.5, z: 0, w: 1, h: 5, d: 522, color: 0x475569, kind: 'boundary' },
-  { id: 'wall_e', x: bounds.maxX + 0.5, y: 2.5, z: 0, w: 1, h: 5, d: 522, color: 0x475569, kind: 'boundary' },
+  { id: 'fence_left', x: 22, y: 1.2, z: -7.8, w: 168, h: 2.4, d: 0.65, color: 0x111827, kind: 'fence' },
+  { id: 'fence_right', x: 22, y: 1.2, z: 7.2, w: 168, h: 2.4, d: 0.65, color: 0x111827, kind: 'fence' },
+  { id: 'hedge_zone1', x: -37, y: 0.6, z: -6.1, w: 42, h: 1.2, d: 0.9, color: 0x2f7d32, kind: 'hedge' },
+  { id: 'gate_west', x: -58.6, y: 1.5, z: 0, w: 1.2, h: 3.0, d: 16, color: 0xf97316, kind: 'barrier' },
+  { id: 'gate_east', x: 102.6, y: 1.5, z: 0, w: 1.2, h: 3.0, d: 16, color: 0xf97316, kind: 'barrier' },
 ];
 
 const solids = [
@@ -96,18 +98,18 @@ const policeSpawn2 = { x: 12, y: 0.2, z: 2.2 };
 const policeSpawn3 = { x: -22, y: 0.2, z: -2.0 };
 const chorSpawn = { x: 32, y: 0.2, z: -1.5 };
 
-// Initial driveable vehicles placed along real Baramunda roads
+// Initial driveable vehicles placed cleanly inside the enclosed Baramunda Corridor
 const initialVehicles = [
   { id: 'suv_1', type: 'suv', x: 4, y: 0, z: 2.2, yaw: Math.PI / 2 },                // Red/Black Brezza SUV (OD 02 CZ 2366)
   { id: 'car_1', type: 'car', x: 14, y: 0, z: -1.8, yaw: Math.PI / 2 },             // White Sedan Car near temple road
-  { id: 'bike_1', type: 'bike', x: -2, y: 0, z: -4.7, yaw: Math.PI / 2 },           // Royal Enfield Motorcycle
+  { id: 'bike_1', type: 'bike', x: -2, y: 0, z: -4.4, yaw: Math.PI / 2 },           // Royal Enfield Motorcycle
   { id: 'ama_bus_1', type: 'ama_bus', x: 26, y: 0, z: 2.4, yaw: Math.PI / 2 },      // Driveable Green/White AMA Electric Bus
-  { id: 'auto_1', type: 'auto', x: -10, y: 0, z: -4.2, yaw: Math.PI / 2 },          // Green/Yellow Auto near temple
-  { id: 'auto_2', type: 'auto', x: -16, y: 0, z: -4.2, yaw: Math.PI / 2 },          // Second Green/Yellow Auto
-  { id: 'auto_black_1', type: 'auto_black', x: -32, y: 0, z: -4.2, yaw: Math.PI / 2 }, // Black/Yellow Auto at asianbus.in
-  { id: 'auto_black_2', type: 'auto_black', x: 38, y: 0, z: -4.2, yaw: Math.PI / 2 },  // Black/Yellow Auto at ISBT entrance
-  { id: 'car_2', type: 'car', x: 42, y: 0, z: 42, yaw: 0 },                         // White Sedan near Bus Stand bays
-  { id: 'auto_3', type: 'auto', x: 36, y: 0, z: 24, yaw: Math.PI },                 // Auto near Bus Stand road
+  { id: 'auto_1', type: 'auto', x: -10, y: 0, z: -3.8, yaw: Math.PI / 2 },          // Green/Yellow Auto near temple
+  { id: 'auto_2', type: 'auto', x: -16, y: 0, z: -3.8, yaw: Math.PI / 2 },          // Second Green/Yellow Auto
+  { id: 'auto_black_1', type: 'auto_black', x: -32, y: 0, z: -3.8, yaw: Math.PI / 2 }, // Black/Yellow Auto at asianbus.in
+  { id: 'auto_black_2', type: 'auto_black', x: 38, y: 0, z: -3.8, yaw: Math.PI / 2 },  // Black/Yellow Auto at ISBT entrance
+  { id: 'car_2', type: 'car', x: 56, y: 0, z: 2.2, yaw: -Math.PI / 2 },             // White Sedan near ISBT east
+  { id: 'auto_3', type: 'auto', x: 70, y: 0, z: -3.5, yaw: -Math.PI / 2 },          // Auto near ISBT east
 ];
 
 export const LEVEL_DATA = {

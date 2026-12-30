@@ -107,25 +107,45 @@
 .touch-actions {
   position: absolute;
   right: 14px;
-  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px) + var(--hud-btn-offset-y, 0px));
   display: grid;
-  grid-template-columns: repeat(2, 62px);
+  grid-template-columns: repeat(2, 64px);
   gap: 8px;
   z-index: 25;
+  transform: scale(var(--hud-btn-scale, 1));
+  transform-origin: bottom right;
+  opacity: var(--hud-btn-opacity, 0.92);
 }
 
 .act-btn {
-  width: 62px;
+  width: 64px;
   height: 54px;
   border-radius: 14px;
   border: 1.5px solid var(--border);
   background: rgba(16, 31, 57, 0.84);
   color: var(--text);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
+  letter-spacing: 0.03em;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
   cursor: pointer;
   touch-action: manipulation;
   user-select: none;
+  backdrop-filter: blur(6px);
+}
+
+.act-btn svg {
+  flex-shrink: 0;
+}
+
+.act-btn.drive-btn {
+  flex-direction: row;
+  gap: 6px;
+  font-size: 11px;
 }
 
 .act-btn.active {
@@ -210,6 +230,127 @@
 .left-handed .touch-actions {
   right: auto;
   left: 14px;
+  transform-origin: bottom left;
+}
+
+.left-handed .drive-pad-left {
+  left: auto;
+  right: 16px;
+  transform-origin: bottom right;
+}
+
+.left-handed .drive-pad-right {
+  right: auto;
+  left: 16px;
+  transform-origin: bottom left;
+}
+
+.drive-pad {
+  position: absolute;
+  bottom: calc(22px + env(safe-area-inset-bottom, 0px) + var(--hud-btn-offset-y, 0px));
+  display: flex;
+  gap: 10px;
+  z-index: 26;
+  transform: scale(var(--hud-btn-scale, 1));
+  opacity: var(--hud-btn-opacity, 0.92);
+}
+
+.drive-pad-left {
+  left: 18px;
+  flex-direction: column;
+  transform-origin: bottom left;
+}
+
+.drive-pad-right {
+  right: 18px;
+  flex-direction: row;
+  transform-origin: bottom right;
+}
+
+.drive-dir-btn {
+  width: 72px;
+  height: 62px;
+  background: rgba(15, 23, 42, 0.86);
+  border: 2px solid rgba(255, 255, 255, 0.3);
+}
+
+.drive-dir-btn.active {
+  background: rgba(245, 158, 11, 0.9);
+  color: #071326;
+  border-color: #fde047;
+}
+
+.rotate-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(7, 19, 38, 0.94);
+  backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.rotate-card {
+  max-width: 320px;
+  width: 100%;
+  background: rgba(16, 31, 57, 0.95);
+  border: 1.5px solid var(--border);
+  border-radius: 20px;
+  padding: 24px 20px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.rotate-phone-svg {
+  animation: rotateHint 1.8s ease-in-out infinite;
+}
+
+@keyframes rotateHint {
+  0%, 20% { transform: rotate(0deg); }
+  50%, 80% { transform: rotate(-90deg); }
+  100% { transform: rotate(0deg); }
+}
+
+.hud-customize-box {
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hud-customize-box input[type="range"] {
+  width: 100%;
+  accent-color: var(--saffron);
+}
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .gta-minimap {
+    top: 52px;
+    left: 12px;
+    width: 82px;
+    height: 82px;
+  }
+  .joystick-zone {
+    width: 104px;
+    height: 104px;
+    bottom: calc(12px + var(--hud-btn-offset-y, 0px));
+    left: 16px;
+  }
+  .touch-actions {
+    bottom: calc(12px + var(--hud-btn-offset-y, 0px));
+  }
+  .drive-pad {
+    bottom: calc(14px + var(--hud-btn-offset-y, 0px));
+  }
 }
 
 .left-handed .camera-drag-zone {
@@ -234,4 +375,17 @@
   background: rgba(15, 23, 42, 0.82);
   z-index: 15;
   pointer-events: none;
+}
+
+@media (min-width: 900px) and (pointer: fine) {
+  .joystick-zone {
+    display: none;
+  }
+  .gta-minimap {
+    top: auto;
+    bottom: 20px;
+    left: 20px;
+    width: 120px;
+    height: 120px;
+  }
 }

@@ -25,16 +25,19 @@ export function createAsphaltTexture(repeatX = 24, repeatY = 2) {
 
 export function createSidewalkTexture(repeatX = 48, repeatY = 1) {
   const { canvas, ctx } = makeCanvas(128, 128);
-  ctx.fillStyle = '#cbd5e1';
+  ctx.fillStyle = '#c4866b';
   ctx.fillRect(0, 0, 128, 128);
-  ctx.strokeStyle = '#94a3b8';
-  ctx.lineWidth = 3;
-  ctx.strokeRect(1.5, 1.5, 61, 125);
-  ctx.strokeRect(65.5, 1.5, 61, 125);
+  for (let y = 0; y < 128; y += 32) {
+    for (let x = 0; x < 128; x += 32) {
+      ctx.fillStyle = (x + y) % 64 === 0 ? '#b9785c' : '#cb8f74';
+      ctx.fillRect(x + 1, y + 1, 30, 30);
+    }
+  }
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(repeatX, repeatY);
+  tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 

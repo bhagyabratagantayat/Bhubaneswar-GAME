@@ -161,6 +161,12 @@ const inputController = createInputController({
     capture: document.getElementById('btn-capture'),
     drive: document.getElementById('btn-drive'),
   },
+  driveButtons: {
+    up: document.getElementById('btn-drive-up'),
+    down: document.getElementById('btn-drive-down'),
+    left: document.getElementById('btn-drive-left'),
+    right: document.getElementById('btn-drive-right'),
+  },
 });
 
 let gameClient = null;
@@ -187,22 +193,38 @@ async function ensureGameClient() {
         document.getElementById('hud-timer').textContent = formatTimer(info.timeRemaining);
       }
       const driveBtn = document.getElementById('btn-drive');
+      const driveLbl = document.getElementById('btn-drive-label');
+      const drivePadL = document.getElementById('drive-pad-left');
+      const drivePadR = document.getElementById('drive-pad-right');
+      const joyZone = document.getElementById('joystick-zone');
+      const onFootBtns = document.querySelectorAll('.onfoot-only');
+
       if (info.isDriving) {
         driveBtn.classList.remove('hidden');
-        driveBtn.textContent = 'EXIT VEHICLE';
-      } else if (info.nearVehicleType) {
-        driveBtn.classList.remove('hidden');
-        const labelMap = {
-          ama_bus: 'DRIVE AMA BUS',
-          suv: 'DRIVE SUV',
-          bike: 'RIDE BIKE',
-          auto: 'DRIVE AUTO',
-          auto_black: 'DRIVE AUTO',
-          car: 'DRIVE CAR',
-        };
-        driveBtn.textContent = labelMap[info.nearVehicleType] || 'DRIVE VEHICLE';
+        if (driveLbl) driveLbl.textContent = 'EXIT';
+        drivePadL?.classList.remove('hidden');
+        drivePadR?.classList.remove('hidden');
+        joyZone?.classList.add('hidden');
+        onFootBtns.forEach((b) => b.classList.add('hidden'));
       } else {
-        driveBtn.classList.add('hidden');
+        drivePadL?.classList.add('hidden');
+        drivePadR?.classList.add('hidden');
+        joyZone?.classList.remove('hidden');
+        onFootBtns.forEach((b) => b.classList.remove('hidden'));
+        if (info.nearVehicleType) {
+          driveBtn.classList.remove('hidden');
+          const labelMap = {
+            ama_bus: 'DRIVE AMA BUS',
+            suv: 'DRIVE SUV',
+            bike: 'RIDE BIKE',
+            auto: 'DRIVE AUTO',
+            auto_black: 'DRIVE AUTO',
+            car: 'DRIVE CAR',
+          };
+          if (driveLbl) driveLbl.textContent = labelMap[info.nearVehicleType] || 'DRIVE';
+        } else {
+          driveBtn.classList.add('hidden');
+        }
       }
 
       const mm = document.getElementById('gta-minimap');
@@ -252,7 +274,7 @@ async function ensureGameClient() {
       const capBtn = document.getElementById('btn-capture');
       const capHint = document.getElementById('capture-hint');
       const capFill = document.getElementById('capture-progress-fill');
-      if (myRole === 'police') {
+      if (myRole === 'police' && !info.isDriving) {
         capWrap.classList.remove('hidden');
         capBtn.disabled = !info.captureInRange;
         const pct = Math.round((info.captureProgress || 0) * 100);
@@ -622,3 +644,106 @@ if (joinParam) {
       .catch(() => clearReconnectionToken());
   }
 }
+
+// Mobile Landscape Rotate Overlay + Chrome Fullscreen
+const rotateOverlay = document.getElementById('rotate-overlay');
+const gameScreenEl = document.getElementById('screen-game');
+
+function isMobileTouchViewport() {
+  return navigator.maxTouchPoints > 0 || window.matchMedia?.('(pointer: coarse)')?.matches || window.innerWidth < 900;
+}
+
+let rotateDismissed = false;
+function updateRotateOverlay() {
+  if (!rotateOverlay || !gameScreenEl) return;
+  const inGame = gameScreenEl.classList.contains('active');
+  const isPortrait = window.innerHeight > window.innerWidth;
+  if (inGame && isPortrait && !rotateDismissed && isMobileTouchViewport()) {
+    rotateOverlay.classList.remove('hidden');
+  } else {
+    rotateOverlay.classList.add('hidden');
+  }
+}
+
+async function enterLandscapeFullscreen() {
+  try {
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+      await document.documentElement.requestFullscreen();
+    }
+  } catch {
+    // Browser may require direct gesture or disallow fullscreen
+  }
+  try {
+    if (screen.orientation?.lock) {
+      await screen.orientation.lock('landscape');
+    }
+  } catch {
+    // iOS Safari / desktop may not support orientation.lock
+  }
+  updateRotateOverlay();
+}
+
+document.getElementById('btn-go-fullscreen')?.addEventListener('click', enterLandscapeFullscreen);
+document.getElementById('btn-dismiss-rotate')?.addEventListener('click', () => {
+  rotateDismissed = true;
+  updateRotateOverlay();
+});
+document.getElementById('btn-confirm-role')?.addEventListener('click', () => {
+  if (isMobileTouchViewport()) enterLandscapeFullscreen();
+});
+document.getElementById('btn-start-solo-bot')?.addEventListener('click', () => {
+  if (isMobileTouchViewport()) enterLandscapeFullscreen();
+});
+window.addEventListener('resize', updateRotateOverlay);
+window.addEventListener('orientationchange', updateRotateOverlay);
+if (gameScreenEl) {
+  new MutationObserver(updateRotateOverlay).observe(gameScreenEl, { attributes: true, attributeFilter: ['class'] });
+}
+
+// HUD Button Customization (Size, Opacity, Vertical Position)
+const HUD_PREFS_KEY = 'chor_dhara_hud_prefs';
+function applyHudPrefs(prefs) {
+  const target = document.getElementById('screen-game');
+  if (!target) return;
+  target.style.setProperty('--hud-btn-scale', String((prefs.scale || 100) / 100));
+  target.style.setProperty('--hud-btn-opacity', String((prefs.opacity || 92) / 100));
+  target.style.setProperty('--hud-btn-offset-y', `${prefs.offset || 0}px`);
+  const lblScale = document.getElementById('lbl-btn-scale');
+  const lblOpacity = document.getElementById('lbl-btn-opacity');
+  const lblOffset = document.getElementById('lbl-btn-offset');
+  if (lblScale) lblScale.textContent = `${prefs.scale}%`;
+  if (lblOpacity) lblOpacity.textContent = `${prefs.opacity}%`;
+  if (lblOffset) lblOffset.textContent = `${prefs.offset}px`;
+}
+
+let hudPrefs = { scale: 100, opacity: 92, offset: 0 };
+try {
+  const saved = JSON.parse(localStorage.getItem(HUD_PREFS_KEY) || 'null');
+  if (saved) hudPrefs = { ...hudPrefs, ...saved };
+} catch {
+  // ignore
+}
+const scaleInput = document.getElementById('set-btn-scale');
+const opacityInput = document.getElementById('set-btn-opacity');
+const offsetInput = document.getElementById('set-btn-offset');
+if (scaleInput) scaleInput.value = String(hudPrefs.scale);
+if (opacityInput) opacityInput.value = String(hudPrefs.opacity);
+if (offsetInput) offsetInput.value = String(hudPrefs.offset);
+applyHudPrefs(hudPrefs);
+
+function onHudPrefChange() {
+  hudPrefs = {
+    scale: Number(scaleInput?.value || 100),
+    opacity: Number(opacityInput?.value || 92),
+    offset: Number(offsetInput?.value || 0),
+  };
+  applyHudPrefs(hudPrefs);
+  try {
+    localStorage.setItem(HUD_PREFS_KEY, JSON.stringify(hudPrefs));
+  } catch {
+    // ignore
+  }
+}
+scaleInput?.addEventListener('input', onHudPrefChange);
+opacityInput?.addEventListener('input', onHudPrefChange);
+offsetInput?.addEventListener('input', onHudPrefChange);

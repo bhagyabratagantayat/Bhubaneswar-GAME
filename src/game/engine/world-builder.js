@@ -9,10 +9,10 @@ import {
   createMahadevShopTexture,
   createIsbtFasciaTexture,
   createLateriteDirtTexture,
-  createLeafClusterTexture,
   createBarkTexture,
   createAmaBusSideTexture,
 } from './textures.js';
+import { createCharacterModel } from '../characters/character-factory.js';
 
 const CHUNK_SIZE = 140;
 
@@ -419,14 +419,86 @@ export function buildBhubaneswarWorld(scene) {
   scene.add(buildParkedBus(50, 62, Math.PI / 2, true));
   scene.add(buildParkedBus(64, 62, Math.PI / 2, false));
 
-  // Boundary walls
-  const boundMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 });
-  for (const s of LEVEL_DATA.solids) {
-    if (s.kind !== 'boundary') continue;
-    const m = new THREE.Mesh(new THREE.BoxGeometry(s.w, s.h, s.d), boundMat);
-    m.position.set(s.x, s.y, s.z);
-    scene.add(m);
+  // Visible road-end traffic barricades (gate_west & gate_east) bounding the playable Baramunda corridor
+  const barrierMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.6 });
+  const stripeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 });
+  for (const gx of [-58.6, 102.6]) {
+    for (let bz = -6.0; bz <= 6.0; bz += 2.4) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.05, 1.9), Math.round(bz) % 2 === 0 ? barrierMat : stripeWhiteMat);
+      b.position.set(gx, 0.55, bz);
+      b.castShadow = true;
+      scene.add(b);
+    }
   }
+
+  // Potted terracotta street planters along the Baramunda sidewalks
+  const potMat = new THREE.MeshStandardMaterial({ color: 0x9a4626, roughness: 0.85 });
+  const shrubMat = new THREE.MeshStandardMaterial({ color: 0x2e7d32, roughness: 0.8 });
+  for (let px = -50; px <= 94; px += 12) {
+    for (const pz of [-6.0, 6.0]) {
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.2, 0.42, 8), potMat);
+      pot.position.set(px, 0.38, pz);
+      pot.castShadow = true;
+      const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.36, 1), shrubMat);
+      bush.position.set(px, 0.72, pz);
+      bush.castShadow = true;
+      scene.add(pot, bush);
+    }
+  }
+
+  // Lush Realistic Shade Trees (volumetric multi-cluster foliage casting crisp dappled shadows)
+  const barkTex = createBarkTexture();
+  const treeCoords = [];
+  for (let i = 0; i < 32; i++) {
+    treeCoords.push({ x: -42 + i * 5.2, z: 9.6, s: 0.92 + (i % 3) * 0.14 });
+    treeCoords.push({ x: -40 + i * 5.2, z: 14.6, s: 1.0 + (i % 2) * 0.16 });
+  }
+  for (const lx of [-48, -32, -20, -4, 14, 30]) {
+    treeCoords.push({ x: lx, z: -7.9, s: 1.05 });
+  }
+
+  const trunkMesh = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.16, 0.25, 3.6, 8),
+    new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.92 }),
+    treeCoords.length
+  );
+  trunkMesh.castShadow = true;
+  trunkMesh.receiveShadow = true;
+
+  const crownGeo = new THREE.IcosahedronGeometry(1.35, 1);
+  const crownMat = new THREE.MeshStandardMaterial({
+    color: 0x2f7d32,
+    roughness: 0.88,
+    flatShading: true,
+  });
+  const crownMesh = new THREE.InstancedMesh(crownGeo, crownMat, treeCoords.length * 4);
+  crownMesh.castShadow = true;
+  crownMesh.receiveShadow = true;
+
+  let leafIdx = 0;
+  const clusterOffsets = [
+    [0, 4.7, 0, 1.15],
+    [-0.85, 4.15, 0.45, 0.85],
+    [0.85, 4.2, -0.45, 0.85],
+    [0.15, 4.25, 0.75, 0.8],
+  ];
+  treeCoords.forEach((tc, i) => {
+    dummy.position.set(tc.x, 1.8 * tc.s, tc.z);
+    dummy.rotation.set(0, (i * 1.1) % Math.PI, 0);
+    dummy.scale.set(tc.s, tc.s, tc.s);
+    dummy.updateMatrix();
+    trunkMesh.setMatrixAt(i, dummy.matrix);
+
+    for (const [ox, oy, oz, cs] of clusterOffsets) {
+      dummy.position.set(tc.x + ox * tc.s, oy * tc.s, tc.z + oz * tc.s);
+      dummy.rotation.set(0, i * 0.7, 0);
+      dummy.scale.set(tc.s * cs, tc.s * cs * 0.82, tc.s * cs);
+      dummy.updateMatrix();
+      crownMesh.setMatrixAt(leafIdx++, dummy.matrix);
+    }
+  });
+  scene.add(trunkMesh);
+  scene.add(crownMesh);
 
   // Twin-arm Y-shaped Bhubaneswar Street Lamps (instanced along 150m stretch)
   const lampPts = [];
@@ -479,58 +551,6 @@ export function buildBhubaneswarWorld(scene) {
     }
   }
 
-  // Lush Realistic Shade Trees (both right park & left sidewalk) with bark texture + leaf-cluster cards casting dappled shadows
-  const barkTex = createBarkTexture();
-  const leafTex = createLeafClusterTexture();
-  const treeCoords = [];
-  for (let i = 0; i < 32; i++) {
-    treeCoords.push({ x: -42 + i * 5.2, z: 9.6, s: 0.92 + (i % 3) * 0.14 });
-    treeCoords.push({ x: -40 + i * 5.2, z: 14.6, s: 1.0 + (i % 2) * 0.16 });
-  }
-  // Left-side avenue trees near Travel Shops & Maa Kali Temple (matching Street View)
-  for (const lx of [-48, -32, -20, -4, 14, 30]) {
-    treeCoords.push({ x: lx, z: -7.9, s: 1.05 });
-  }
-
-  const trunkMesh = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.16, 0.25, 3.6, 7),
-    new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.92 }),
-    treeCoords.length
-  );
-  trunkMesh.castShadow = true;
-  trunkMesh.receiveShadow = true;
-
-  // 3 crossed foliage cards per tree for natural leafy silhouette + dappled shadows
-  const leafCardGeo = new THREE.PlaneGeometry(4.2, 3.4);
-  const leafMat = new THREE.MeshStandardMaterial({
-    map: leafTex,
-    alphaTest: 0.35,
-    side: THREE.DoubleSide,
-    roughness: 0.85,
-  });
-  const crownMesh = new THREE.InstancedMesh(leafCardGeo, leafMat, treeCoords.length * 3);
-  crownMesh.castShadow = true;
-  crownMesh.receiveShadow = true;
-
-  let leafIdx = 0;
-  treeCoords.forEach((tc, i) => {
-    dummy.position.set(tc.x, 1.8 * tc.s, tc.z);
-    dummy.rotation.set(0, (i * 1.1) % Math.PI, 0);
-    dummy.scale.set(tc.s, tc.s, tc.s);
-    dummy.updateMatrix();
-    trunkMesh.setMatrixAt(i, dummy.matrix);
-
-    for (let c = 0; c < 3; c++) {
-      dummy.position.set(tc.x, 4.45 * tc.s, tc.z);
-      dummy.rotation.set(0.18 * (c - 1), (c * Math.PI) / 3 + i * 0.4, 0);
-      dummy.scale.set(tc.s, tc.s, tc.s);
-      dummy.updateMatrix();
-      crownMesh.setMatrixAt(leafIdx++, dummy.matrix);
-    }
-  });
-  scene.add(trunkMesh);
-  scene.add(crownMesh);
-
   // Parked Scooters & Motorcycles outside Zone 1 Travel Shops
   const scooterBodyMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.35 });
   const scooterWheelMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85 });
@@ -560,35 +580,21 @@ export function buildBhubaneswarWorld(scene) {
     scene.add(sc);
   }
 
-  // Ambient sidewalk pedestrians (alive Bhubaneswar street feel)
+  // Autonomous Articulated Walking Humans roaming along Baramunda sidewalks
   const pedestrians = [];
-  const pedColors = [0xef4444, 0xf59e0b, 0x0ea5e9, 0x10b981];
-  for (let i = 0; i < 4; i++) {
-    const pGrp = new THREE.Group();
-    const shirt = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.16, 0.15, 0.52, 8),
-      new THREE.MeshStandardMaterial({ color: pedColors[i], roughness: 0.75 })
-    );
-    shirt.position.y = 1.15;
-    shirt.castShadow = true;
-    const pants = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.14, 0.12, 0.72, 8),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 })
-    );
-    pants.position.y = 0.52;
-    pants.castShadow = true;
-    const head = new THREE.Mesh(
-      new THREE.SphereGeometry(0.13, 10, 8),
-      new THREE.MeshStandardMaterial({ color: 0xd99b72, roughness: 0.65 })
-    );
-    head.position.y = 1.56;
-    head.castShadow = true;
-    pGrp.add(shirt, pants, head);
-    const startX = -45 + i * 28;
-    const zLane = i % 2 === 0 ? -6.9 : 6.8;
-    pGrp.position.set(startX, 0.18, zLane);
-    scene.add(pGrp);
-    pedestrians.push({ mesh: pGrp, minX: -52, maxX: 95, dir: i % 2 === 0 ? 1 : -1, speed: 1.3 + (i % 2) * 0.3 });
+  for (let i = 0; i < 8; i++) {
+    const ped = createCharacterModel(i % 2 === 0 ? 'chor' : 'police', '');
+    const startX = -48 + i * 19;
+    const zLane = i % 2 === 0 ? -6.7 : 6.4;
+    ped.group.position.set(startX, 0.18, zLane);
+    scene.add(ped.group);
+    pedestrians.push({
+      model: ped,
+      minX: -54,
+      maxX: 98,
+      dir: i % 2 === 0 ? 1 : -1,
+      speed: 1.35 + (i % 3) * 0.25,
+    });
   }
 
   // Multi-frond Coconut Palms behind temple & shops
@@ -636,10 +642,11 @@ export function buildBhubaneswarWorld(scene) {
       grp.visible = Math.abs(cx - pcx) <= 2 && Math.abs(cz - pcz) <= 2;
     }
     for (const ped of pedestrians) {
-      ped.mesh.position.x += ped.dir * ped.speed * dt;
-      if (ped.mesh.position.x > ped.maxX) ped.dir = -1;
-      if (ped.mesh.position.x < ped.minX) ped.dir = 1;
-      ped.mesh.rotation.y = ped.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+      ped.model.group.position.x += ped.dir * ped.speed * dt;
+      if (ped.model.group.position.x > ped.maxX) ped.dir = -1;
+      if (ped.model.group.position.x < ped.minX) ped.dir = 1;
+      ped.model.group.rotation.y = ped.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+      ped.model.updateAnimation('walk', dt);
     }
   }
 

@@ -6,6 +6,7 @@ export function createInputController({
   joystickKnob,
   cameraDragZone,
   buttons,
+  driveButtons = {},
 }) {
   const state = {
     moveX: 0,
@@ -124,6 +125,28 @@ export function createInputController({
   buttons.capture?.addEventListener('pointerup', releaseCapture);
   buttons.capture?.addEventListener('pointercancel', releaseCapture);
   buttons.capture?.addEventListener('pointerleave', releaseCapture);
+  const driveHold = { up: false, down: false, left: false, right: false };
+  function bindDriveDir(btn, key) {
+    if (!btn) return;
+    const setDown = (e) => {
+      e.preventDefault();
+      driveHold[key] = true;
+      btn.classList.add('active');
+    };
+    const setUp = () => {
+      driveHold[key] = false;
+      btn.classList.remove('active');
+    };
+    btn.addEventListener('pointerdown', setDown);
+    btn.addEventListener('pointerup', setUp);
+    btn.addEventListener('pointercancel', setUp);
+    btn.addEventListener('pointerleave', setUp);
+  }
+  bindDriveDir(driveButtons.up, 'up');
+  bindDriveDir(driveButtons.down, 'down');
+  bindDriveDir(driveButtons.left, 'left');
+  bindDriveDir(driveButtons.right, 'right');
+
   buttons.drive?.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     state.driveToggle = true;
@@ -132,10 +155,10 @@ export function createInputController({
   function sample(cameraYaw) {
     let kx = 0;
     let kz = 0;
-    if (keys.has('KeyW') || keys.has('ArrowUp')) kz -= 1;
-    if (keys.has('KeyS') || keys.has('ArrowDown')) kz += 1;
-    if (keys.has('KeyA') || keys.has('ArrowLeft')) kx -= 1;
-    if (keys.has('KeyD') || keys.has('ArrowRight')) kx += 1;
+    if (keys.has('KeyW') || keys.has('ArrowUp') || driveHold.up) kz -= 1;
+    if (keys.has('KeyS') || keys.has('ArrowDown') || driveHold.down) kz += 1;
+    if (keys.has('KeyA') || keys.has('ArrowLeft') || driveHold.left) kx -= 1;
+    if (keys.has('KeyD') || keys.has('ArrowRight') || driveHold.right) kx += 1;
 
     const rawX = Math.abs(state.moveX) > 0.05 ? state.moveX : kx;
     const rawZ = Math.abs(state.moveZ) > 0.05 ? state.moveZ : kz;

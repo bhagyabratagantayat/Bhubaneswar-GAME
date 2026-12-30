@@ -405,9 +405,10 @@ export async function createGameClient({
 
     // Update vehicle visuals & local-mode driving physics
     let nearVehicleType = '';
-    for (const v of vehicles.values()) {
+    const allVehicles = Array.from(vehicles.values());
+    for (const v of allVehicles) {
       if (localMode && v.id === myDrivingVehicleId) {
-        stepVehicleSimulation(v, { throttle: input.rawZ, steer: input.rawX }, dt);
+        stepVehicleSimulation(v, { throttle: input.rawZ, steer: input.rawX }, dt, allVehicles);
         localPos.x = v.x;
         localPos.y = 0;
         localPos.z = v.z;

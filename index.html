@@ -182,16 +182,72 @@
         <div id="joystick-knob" class="joystick-knob"></div>
       </div>
 
+      <!-- Driving 4-Button Controls: Left = Up/Down (Gas/Reverse), Right = Left/Right (Steer) -->
+      <div id="drive-pad-left" class="drive-pad drive-pad-left hidden" aria-label="Drive Throttle Controls">
+        <button id="btn-drive-up" class="act-btn drive-dir-btn" type="button" aria-label="Accelerate Forward">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+          <span>GAS</span>
+        </button>
+        <button id="btn-drive-down" class="act-btn drive-dir-btn" type="button" aria-label="Brake Reverse">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+          <span>REV</span>
+        </button>
+      </div>
+
+      <div id="drive-pad-right" class="drive-pad drive-pad-right hidden" aria-label="Drive Steering Controls">
+        <button id="btn-drive-left" class="act-btn drive-dir-btn" type="button" aria-label="Steer Left">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 5l-7 7 7 7"/></svg>
+          <span>LEFT</span>
+        </button>
+        <button id="btn-drive-right" class="act-btn drive-dir-btn" type="button" aria-label="Steer Right">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+          <span>RIGHT</span>
+        </button>
+      </div>
+
       <div class="touch-actions">
-        <button id="btn-drive" class="act-btn drive-btn hidden" type="button">DRIVE</button>
-        <button id="btn-jump" class="act-btn" type="button">JUMP</button>
-        <button id="btn-sprint" class="act-btn" type="button">SPRINT</button>
-        <button id="btn-crouch" class="act-btn" type="button">CROUCH</button>
-        <button id="btn-slide" class="act-btn" type="button">SLIDE</button>
-        <div id="capture-wrap" class="capture-wrap hidden">
+        <button id="btn-drive" class="act-btn drive-btn hidden" type="button">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3v6.5M4.5 16.5l5.3-3.2M19.5 16.5l-5.3-3.2"/></svg>
+          <span id="btn-drive-label">DRIVE</span>
+        </button>
+        <button id="btn-jump" class="act-btn onfoot-only" type="button">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 18V6M6 12l6-6 6 6"/></svg>
+          <span>JUMP</span>
+        </button>
+        <button id="btn-sprint" class="act-btn onfoot-only" type="button">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>
+          <span>SPRINT</span>
+        </button>
+        <button id="btn-crouch" class="act-btn onfoot-only" type="button">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+          <span>CROUCH</span>
+        </button>
+        <button id="btn-slide" class="act-btn onfoot-only" type="button">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17h12l4-4M13 7l4 4-4 4"/></svg>
+          <span>SLIDE</span>
+        </button>
+        <div id="capture-wrap" class="capture-wrap onfoot-only hidden">
           <div id="capture-hint" class="capture-hint">Move closer to capture</div>
           <div class="capture-progress-bg"><div id="capture-progress-fill" class="capture-progress-fill"></div></div>
-          <button id="btn-capture" class="act-btn capture-btn" type="button" disabled>CAPTURE CHOR</button>
+          <button id="btn-capture" class="act-btn capture-btn" type="button" disabled>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+            <span>CAPTURE CHOR</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Portrait Rotate & Chrome Fullscreen Prompt -->
+      <div id="rotate-overlay" class="rotate-overlay hidden" role="dialog" aria-label="Rotate Device">
+        <div class="rotate-card">
+          <svg class="rotate-phone-svg" viewBox="0 0 64 64" width="60" height="60" fill="none" stroke="#f59e0b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="18" y="8" width="28" height="48" rx="4"/>
+            <path d="M29 48h6"/>
+            <path d="M8 28c0-10 8-18 18-18M56 36c0 10-8 18-18 18" stroke="#38bdf8"/>
+          </svg>
+          <h2>Rotate Phone to Landscape</h2>
+          <p>CHOR DHARA plays best in horizontal landscape fullscreen.</p>
+          <button id="btn-go-fullscreen" class="btn saffron full" type="button">Fullscreen Landscape</button>
+          <button id="btn-dismiss-rotate" class="btn ghost full" type="button">Continue Anyway</button>
         </div>
       </div>
       <div class="osm-hud-attr">&copy; OpenStreetMap contributors</div>
@@ -280,6 +336,22 @@
             <option value="high">High</option>
           </select>
         </label>
+
+        <div class="hud-customize-box">
+          <strong>Customize Touch Buttons</strong>
+          <label class="field">
+            <span>Button Size (<span id="lbl-btn-scale">100%</span>)</span>
+            <input id="set-btn-scale" type="range" min="80" max="130" value="100" />
+          </label>
+          <label class="field">
+            <span>Button Opacity (<span id="lbl-btn-opacity">92%</span>)</span>
+            <input id="set-btn-opacity" type="range" min="50" max="100" value="92" />
+          </label>
+          <label class="field">
+            <span>Vertical Position (<span id="lbl-btn-offset">0px</span>)</span>
+            <input id="set-btn-offset" type="range" min="-40" max="40" value="0" />
+          </label>
+        </div>
 
         <p class="disclaimer">
           CHOR DHARA V3 • Three.js + Rapier 3D + Colyseus • Personal Project Build.

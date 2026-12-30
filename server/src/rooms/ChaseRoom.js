@@ -395,7 +395,8 @@ export class ChaseRoom extends Room {
           stepVehicleSimulation(
             v,
             { throttle: sim.latestInput?.rawZ || 0, steer: sim.latestInput?.rawX || 0 },
-            dtSec
+            dtSec,
+            Array.from(this.state.vehicles.values())
           );
           sim.x = v.x;
           sim.y = 0;

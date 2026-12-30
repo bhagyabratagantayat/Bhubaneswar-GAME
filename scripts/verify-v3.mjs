@@ -157,8 +157,36 @@ try {
   await botPage.goto(FRONTEND, { waitUntil: 'domcontentloaded' });
   await botPage.click('#btn-start-solo-bot');
   await botPage.waitForSelector('#screen-game.active');
-  await botPage.waitForTimeout(1000);
+  await botPage.waitForTimeout(800);
+  // 1) Verify Portrait Rotate Overlay appears on 375x812
+  const rotateVisible = await botPage.locator('#rotate-overlay').isVisible();
+  if (!rotateVisible) throw new Error('Expected #rotate-overlay to be visible in mobile portrait');
   await botPage.screenshot({ path: 'screenshots/v3/bot-practice-375px.png' });
+
+  // 2) Switch to Mobile Landscape (844x390) & verify Rotate Overlay auto-hides
+  await botPage.setViewportSize({ width: 844, height: 390 });
+  await botPage.waitForTimeout(500);
+  if (await botPage.locator('#rotate-overlay').isVisible()) {
+    throw new Error('Expected #rotate-overlay to hide in mobile landscape');
+  }
+  await botPage.screenshot({ path: 'screenshots/v3/bot-practice-landscape-844px.png' });
+
+  // 3) Walk forward briefly until near SUV/Bike (#btn-drive becomes visible), enter vehicle & verify 4-button Driving HUD
+  await botPage.keyboard.down('KeyW');
+  for (let s = 0; s < 25; s++) {
+    if (await botPage.locator('#btn-drive').isVisible()) break;
+    await botPage.waitForTimeout(100);
+  }
+  await botPage.keyboard.up('KeyW');
+  await botPage.click('#btn-drive');
+  await botPage.waitForTimeout(300);
+  const drivePadsVisible =
+    (await botPage.locator('#drive-pad-left').isVisible()) &&
+    (await botPage.locator('#drive-pad-right').isVisible());
+  if (!drivePadsVisible) throw new Error('Expected 4-button driving pads to show while driving');
+  await botPage.screenshot({ path: 'screenshots/v3/driving-landscape-844px.png' });
+  await botPage.click('#btn-drive');
+  await botPage.waitForTimeout(250);
 
   // Walk straight down Baramunda road toward BOT Chor (spawned at +8x) using KeyW until #btn-capture is enabled, then hold!
   await botPage.keyboard.down('KeyW');
