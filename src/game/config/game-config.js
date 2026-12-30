@@ -42,6 +42,15 @@ export const GAME_CONFIG = Object.freeze({
   CAPTURE_COOLDOWN_MS: 600,
   MAX_SPEED_TOLERANCE: 1.25,
 
+  // Driveable Vehicles
+  VEHICLE_ENTER_RADIUS: 3.5,
+  CAR_MAX_SPEED: 18.0,
+  CAR_ACCEL: 12.5,
+  CAR_TURN_SPEED: 2.2,
+  AUTO_MAX_SPEED: 13.5,
+  AUTO_ACCEL: 10.5,
+  AUTO_TURN_SPEED: 2.7,
+
   // Graphics Quality Presets
   QUALITY_PRESETS: Object.freeze({
     low: Object.freeze({ pixelRatioCap: 1.0, shadows: false, trees: false, lamps: true }),
