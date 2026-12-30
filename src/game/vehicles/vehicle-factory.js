@@ -24,10 +24,11 @@ export function createVehicleModel(type = 'car') {
     wheels.push(wGrp);
   }
 
-  if (type === 'auto') {
-    const greenMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.5 });
+  if (type === 'auto' || type === 'auto_black') {
+    const isBlack = type === 'auto_black';
+    const greenMat = new THREE.MeshStandardMaterial({ color: isBlack ? 0x18181b : 0x15803d, roughness: 0.5 });
     const yellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 });
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.8 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: isBlack ? 0x09090b : 0x1f2937, roughness: 0.8 });
     const glassMat = new THREE.MeshStandardMaterial({ color: 0xbae6fd, roughness: 0.2 });
 
     // Lower chassis & front nose

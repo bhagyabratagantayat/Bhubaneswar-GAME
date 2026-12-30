@@ -24,17 +24,17 @@ const buildingSolids = BARAMUNDA_OSM.buildings
     kind: 'building',
   }));
 
-// Designed street-level Baramunda landmarks & shops (120m+ stretch from Maa Kali Temple to Baramunda ISBT)
+// Designed street-level Baramunda landmarks & shops (Zone 1 Travel Shops -> Zone 2 Maa Kali Temple -> Zone 3 Baramunda ISBT)
 const designedSolids = [
-  // Maa Kali Temple compound & Odisha Shikhara Temple on north/left side of road near origin
-  { id: 'baramunda_temple_hall', x: -10, y: 2.0, z: -13, w: 12, h: 4.0, d: 7, color: 0xe8dfd1, kind: 'temple_hall' },
-  { id: 'baramunda_temple_base', x: 3, y: 2.2, z: -13, w: 7, h: 4.4, d: 7, color: 0xf8fafc, kind: 'temple' },
-  // Roadside shops & stalls extending 100m+ along Maa Kali Temple Road toward Baramunda Bus Stand
-  { id: 'shop_row_1', x: 24, y: 2.1, z: -13.5, w: 12, h: 4.2, d: 6.5, color: 0xeadbc8, kind: 'shop' },
-  { id: 'shop_row_2', x: 42, y: 2.2, z: -13.5, w: 12, h: 4.4, d: 6.5, color: 0xdbeafe, kind: 'shop' },
-  { id: 'shop_row_3', x: 60, y: 2.1, z: -13.5, w: 12, h: 4.2, d: 6.5, color: 0xfef3c7, kind: 'shop' },
-  { id: 'shop_row_4', x: 78, y: 2.3, z: -13.5, w: 12, h: 4.6, d: 6.5, color: 0xe2e8f0, kind: 'shop' },
-  { id: 'shop_row_5', x: 96, y: 2.2, z: -13.5, w: 12, h: 4.4, d: 6.5, color: 0xfde68a, kind: 'shop' },
+  // Zone 1: Travel Agencies & Ticket Counters (x = -56 to -20, z = -13.5)
+  { id: 'shop_tripathy', x: -49, y: 2.3, z: -13.5, w: 12, h: 4.6, d: 6.5, color: 0x1f2937, kind: 'shop_tripathy' },
+  { id: 'shop_asianbus', x: -35, y: 3.1, z: -13.5, w: 13, h: 6.2, d: 6.5, color: 0x0284c7, kind: 'shop_asianbus' },
+  { id: 'shop_mahadev', x: -22, y: 2.4, z: -13.5, w: 11, h: 4.8, d: 6.5, color: 0xfacc15, kind: 'shop_mahadev' },
+  // Zone 2: Maa Kali Temple compound & Odisha Shikhara Temple (x = -12 to +8)
+  { id: 'baramunda_temple_hall', x: -8, y: 2.0, z: -13.5, w: 11, h: 4.0, d: 6.5, color: 0xe8dfd1, kind: 'temple_hall' },
+  { id: 'baramunda_temple_base', x: 3, y: 2.2, z: -13.5, w: 7, h: 4.4, d: 7, color: 0xf8fafc, kind: 'temple' },
+  // Zone 3: Baramunda ISBT Bus Terminal (MAP.mp4, x = +24 to +102)
+  { id: 'isbt_terminal_main', x: 64, y: 3.6, z: -16.5, w: 76, h: 7.2, d: 10, color: 0x334155, kind: 'isbt_terminal' },
   // Baramunda Bus Stand shaded bays
   { id: 'isbt_bay_1', x: 56, y: 2.4, z: 54, w: 18, h: 4.8, d: 7, color: 0xcbd5e1, kind: 'bus_bay' },
   { id: 'isbt_bay_2', x: 56, y: 2.4, z: 74, w: 18, h: 4.8, d: 7, color: 0xcbd5e1, kind: 'bus_bay' },
@@ -99,11 +99,13 @@ const chorSpawn = pickClearNear(48, 36, [policeSpawn1, policeSpawn2, policeSpawn
 
 // Initial driveable vehicles placed along real Baramunda roads
 const initialVehicles = [
-  { id: 'car_1', type: 'car', x: 8, y: 0, z: 1.5, yaw: Math.PI / 2 },       // White Sedan Car near temple road
-  { id: 'auto_1', type: 'auto', x: -12, y: 0, z: -4.2, yaw: Math.PI / 2 },   // Green/Yellow Auto-Rickshaw parked left
-  { id: 'auto_2', type: 'auto', x: -19, y: 0, z: -4.2, yaw: Math.PI / 2 },   // Second Auto-Rickshaw
-  { id: 'car_2', type: 'car', x: 42, y: 0, z: 42, yaw: 0 },                  // White Sedan near Bus Stand
-  { id: 'auto_3', type: 'auto', x: 36, y: 0, z: 24, yaw: Math.PI },          // Auto near Bus Stand road
+  { id: 'car_1', type: 'car', x: 10, y: 0, z: 1.5, yaw: Math.PI / 2 },              // White Sedan Car near temple road
+  { id: 'auto_1', type: 'auto', x: -10, y: 0, z: -4.2, yaw: Math.PI / 2 },          // Green/Yellow Auto near temple
+  { id: 'auto_2', type: 'auto', x: -16, y: 0, z: -4.2, yaw: Math.PI / 2 },          // Second Green/Yellow Auto
+  { id: 'auto_black_1', type: 'auto_black', x: -32, y: 0, z: -4.2, yaw: Math.PI / 2 }, // Black/Yellow Auto at asianbus.in
+  { id: 'auto_black_2', type: 'auto_black', x: 34, y: 0, z: -4.2, yaw: Math.PI / 2 },  // Black/Yellow Auto at ISBT entrance
+  { id: 'car_2', type: 'car', x: 42, y: 0, z: 42, yaw: 0 },                         // White Sedan near Bus Stand bays
+  { id: 'auto_3', type: 'auto', x: 36, y: 0, z: 24, yaw: Math.PI },                 // Auto near Bus Stand road
 ];
 
 export const LEVEL_DATA = {

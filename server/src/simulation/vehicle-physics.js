@@ -6,7 +6,7 @@ import { resolveWorldCollision } from './collision.js';
  * Input: { moveZ (forward/back), moveX (steer left/right) } in camera/local space.
  */
 export function stepVehicleSimulation(vehicle, input, dtSec) {
-  const isAuto = vehicle.type === 'auto';
+  const isAuto = vehicle.type === 'auto' || vehicle.type === 'auto_black';
   const maxSpeed = isAuto ? GAME_CONFIG.AUTO_MAX_SPEED : GAME_CONFIG.CAR_MAX_SPEED;
   const accel = isAuto ? GAME_CONFIG.AUTO_ACCEL : GAME_CONFIG.CAR_ACCEL;
   const turnSpeed = isAuto ? GAME_CONFIG.AUTO_TURN_SPEED : GAME_CONFIG.CAR_TURN_SPEED;

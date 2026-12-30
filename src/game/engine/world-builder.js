@@ -1,5 +1,14 @@
 import * as THREE from 'three';
 import { LEVEL_DATA } from '../level/bhubaneswar-level.js';
+import {
+  createAsphaltTexture,
+  createSidewalkTexture,
+  createCheckeredCurbTexture,
+  createTripathyShopTexture,
+  createAsianBusBannersTexture,
+  createMahadevShopTexture,
+  createIsbtFasciaTexture,
+} from './textures.js';
 
 const CHUNK_SIZE = 140;
 
@@ -173,35 +182,53 @@ export function buildBhubaneswarWorld(scene) {
     scene.add(mesh);
   }
 
-  // Continuous 165m paved Baramunda Maa Kali Temple Road corridor (x = -40 to +125) so zero dirt shows
+  // Continuous 185m paved Baramunda corridor (x = -62 to +125) with procedural asphalt & sidewalks
+  const asphaltTex = createAsphaltTexture(28, 2);
   const mainAsphalt = new THREE.Mesh(
-    new THREE.PlaneGeometry(165, 13.6),
-    new THREE.MeshLambertMaterial({ color: 0x4a5058 })
+    new THREE.PlaneGeometry(188, 13.6),
+    new THREE.MeshLambertMaterial({ map: asphaltTex })
   );
   mainAsphalt.rotation.x = -Math.PI / 2;
-  mainAsphalt.position.set(42, 0.035, 0);
+  mainAsphalt.position.set(32, 0.035, 0);
   mainAsphalt.receiveShadow = true;
   scene.add(mainAsphalt);
 
-  // Concrete sidewalks & curbs along full 165m stretch
-  const sidewalkMat = new THREE.MeshLambertMaterial({ color: 0xcbd5e1 });
-  const curbL = new THREE.Mesh(new THREE.BoxGeometry(165, 0.18, 2.2), sidewalkMat);
-  curbL.position.set(42, 0.09, -6.8);
+  // Concrete sidewalks + Black-and-White Checkered Curbs on BOTH sides (matching MAP.mp4 & screenshots)
+  const sidewalkTex = createSidewalkTexture(56, 1);
+  const sidewalkMat = new THREE.MeshLambertMaterial({ map: sidewalkTex });
+  const curbL = new THREE.Mesh(new THREE.BoxGeometry(188, 0.18, 2.4), sidewalkMat);
+  curbL.position.set(32, 0.09, -6.9);
   curbL.receiveShadow = true;
   scene.add(curbL);
-  const curbR = new THREE.Mesh(new THREE.BoxGeometry(165, 0.18, 2.0), sidewalkMat);
-  curbR.position.set(42, 0.09, 6.8);
+  const curbR = new THREE.Mesh(new THREE.BoxGeometry(188, 0.18, 2.2), sidewalkMat);
+  curbR.position.set(32, 0.09, 6.8);
   curbR.receiveShadow = true;
   scene.add(curbR);
 
-  // Instanced dashed white center line along full 165m stretch
-  const dashCount = 32;
+  const checkeredTex = createCheckeredCurbTexture(76);
+  const checkeredMat = new THREE.MeshLambertMaterial({ map: checkeredTex });
+  const curbStripL = new THREE.Mesh(new THREE.BoxGeometry(188, 0.2, 0.28), checkeredMat);
+  curbStripL.position.set(32, 0.1, -5.7);
+  const curbStripR = new THREE.Mesh(new THREE.BoxGeometry(188, 0.2, 0.28), checkeredMat);
+  curbStripR.position.set(32, 0.1, 5.75);
+  scene.add(curbStripL, curbStripR);
+
+  // Green median hedge strip in front of Zone 1 Travel Shops (x = -58 to -16)
+  const hedge = new THREE.Mesh(
+    new THREE.BoxGeometry(42, 0.72, 0.9),
+    new THREE.MeshLambertMaterial({ color: 0x2f7d32 })
+  );
+  hedge.position.set(-37, 0.45, -6.1);
+  scene.add(hedge);
+
+  // Instanced dashed white center line along full 185m stretch
+  const dashCount = 36;
   const dashGeo = new THREE.PlaneGeometry(2.6, 0.18);
   dashGeo.rotateX(-Math.PI / 2);
   const dashMesh = new THREE.InstancedMesh(dashGeo, new THREE.MeshBasicMaterial({ color: 0xf8fafc }), dashCount);
   const dummy = new THREE.Object3D();
   for (let i = 0; i < dashCount; i++) {
-    dummy.position.set(-36 + i * 5.2, 0.05, 0);
+    dummy.position.set(-56 + i * 5.2, 0.05, 0);
     dummy.updateMatrix();
     dashMesh.setMatrixAt(i, dummy.matrix);
   }
@@ -228,30 +255,34 @@ export function buildBhubaneswarWorld(scene) {
   gBoard.position.set(90, 5.4, 0);
   scene.add(gPostL, gPostR, gBoard);
 
-  // Real vertical black iron picket fences along left (z = -7.6) & right (z = +7.2) for 160m
+  // Real vertical black iron picket fences along left temple/park (z = -7.8) & right park (z = +7.2) for 180m
   const picketGeo = new THREE.BoxGeometry(0.08, 1.15, 0.08);
-  const railGeo = new THREE.BoxGeometry(165, 0.07, 0.08);
+  const railGeo = new THREE.BoxGeometry(188, 0.07, 0.08);
   const fenceMat = new THREE.MeshLambertMaterial({ color: 0x111827 });
-  const picketCount = 460;
+  const picketCount = 520;
   const picketMesh = new THREE.InstancedMesh(picketGeo, fenceMat, picketCount);
   let pIdx = 0;
-  for (let i = 0; i < 230; i++) {
-    dummy.position.set(-38 + i * 0.7, 0.65, -7.6);
+  for (let i = 0; i < 260; i++) {
+    const fx = -58 + i * 0.7;
+    // Left iron fence only in front of Temple & ISBT (skip travel shop entrances)
+    const fy = fx > -16 && fx < 22 ? 0.65 : -10;
+    dummy.position.set(fx, fy, -7.8);
     dummy.updateMatrix();
     picketMesh.setMatrixAt(pIdx++, dummy.matrix);
 
-    dummy.position.set(-38 + i * 0.7, 0.65, 7.2);
+    dummy.position.set(fx, 0.65, 7.2);
     dummy.updateMatrix();
     picketMesh.setMatrixAt(pIdx++, dummy.matrix);
   }
   scene.add(picketMesh);
 
-  for (const rz of [-7.6, 7.2]) {
-    for (const ry of [0.35, 1.08]) {
-      const rail = new THREE.Mesh(railGeo, fenceMat);
-      rail.position.set(42, ry, rz);
-      scene.add(rail);
-    }
+  for (const ry of [0.35, 1.08]) {
+    const railR = new THREE.Mesh(railGeo, fenceMat);
+    railR.position.set(32, ry, 7.2);
+    scene.add(railR);
+    const railL = new THREE.Mesh(new THREE.BoxGeometry(38, 0.07, 0.08), fenceMat);
+    railL.position.set(3, ry, -7.8);
+    scene.add(railL);
   }
 
   // Chunked Real OSM Extruded Buildings
@@ -285,10 +316,14 @@ export function buildBhubaneswarWorld(scene) {
     chunks.get(key).add(mesh);
   }
 
-  // Street-level Maa Kali Temple, Hall, Roadside Shops & Baramunda Bus Stand Bays
-  scene.add(buildOdishaTemple(3, -13));
+  // Zone 1, 2, 3 Street-level Baramunda Shops, Temple, and ISBT Terminal
+  scene.add(buildOdishaTemple(3, -13.5));
 
-  const awningColors = [0xff9933, 0x2589f4, 0x138808];
+  const tripathyTex = createTripathyShopTexture();
+  const asianBusTex = createAsianBusBannersTexture();
+  const mahadevTex = createMahadevShopTexture();
+  const isbtTex = createIsbtFasciaTexture();
+
   for (const s of LEVEL_DATA.designedSolids) {
     if (s.kind === 'temple') continue;
     const m = new THREE.Mesh(
@@ -300,14 +335,69 @@ export function buildBhubaneswarWorld(scene) {
     m.receiveShadow = true;
     scene.add(m);
 
-    if (s.kind === 'shop') {
-      const awning = new THREE.Mesh(
-        new THREE.BoxGeometry(s.w + 0.4, 0.35, 1.8),
-        new THREE.MeshStandardMaterial({ color: awningColors[Math.abs(s.x) % 3], roughness: 0.6 })
+    if (s.kind === 'shop_tripathy' || s.kind === 'shop_asianbus' || s.kind === 'shop_mahadev') {
+      const tex =
+        s.kind === 'shop_tripathy'
+          ? tripathyTex
+          : s.kind === 'shop_asianbus'
+            ? asianBusTex
+            : mahadevTex;
+      const facade = new THREE.Mesh(
+        new THREE.PlaneGeometry(s.w - 0.2, s.h - 0.1),
+        new THREE.MeshBasicMaterial({ map: tex })
       );
-      awning.position.set(s.x, 2.7, s.z + s.d / 2 + 0.8);
-      awning.rotation.x = 0.25;
-      scene.add(awning);
+      facade.position.set(s.x, s.y, s.z + s.d / 2 + 0.04);
+      scene.add(facade);
+
+      if (s.kind === 'shop_asianbus') {
+        // Rooftop billboard steel frame seen above asianbus.in
+        const frame = new THREE.Mesh(
+          new THREE.BoxGeometry(11, 2.8, 0.15),
+          new THREE.MeshBasicMaterial({ color: 0x334155, wireframe: true })
+        );
+        frame.position.set(s.x, s.h + 1.4, s.z + 1.0);
+        scene.add(frame);
+      }
+    } else if (s.kind === 'isbt_terminal') {
+      // Modern glass curtain wall + overhanging canopy + Odia/English ISBT fascia (MAP.mp4)
+      const glassWall = new THREE.Mesh(
+        new THREE.PlaneGeometry(s.w - 2, s.h - 1.6),
+        new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.2, metalness: 0.5 })
+      );
+      glassWall.position.set(s.x, s.y - 0.4, s.z + s.d / 2 + 0.05);
+      scene.add(glassWall);
+
+      const canopy = new THREE.Mesh(
+        new THREE.BoxGeometry(s.w + 2, 0.5, 4.5),
+        new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6 })
+      );
+      canopy.position.set(s.x, s.h - 0.2, s.z + s.d / 2 + 2.0);
+      scene.add(canopy);
+
+      const fascia = new THREE.Mesh(
+        new THREE.PlaneGeometry(s.w, 1.9),
+        new THREE.MeshBasicMaterial({ map: isbtTex })
+      );
+      fascia.position.set(s.x, s.h - 0.2, s.z + s.d / 2 + 4.28);
+      scene.add(fascia);
+
+      // Structural pillars along ISBT frontage + orange traffic barricades (MAP.mp4)
+      for (let px = s.x - 34; px <= s.x + 34; px += 11) {
+        const pillar = new THREE.Mesh(
+          new THREE.BoxGeometry(0.65, s.h, 0.65),
+          new THREE.MeshLambertMaterial({ color: 0x94a3b8 })
+        );
+        pillar.position.set(px, s.h / 2, s.z + s.d / 2 + 3.6);
+        scene.add(pillar);
+      }
+      for (let bx = s.x - 28; bx <= s.x + 28; bx += 7) {
+        const bar = new THREE.Mesh(
+          new THREE.BoxGeometry(2.0, 0.95, 0.35),
+          new THREE.MeshLambertMaterial({ color: 0xf97316 })
+        );
+        bar.position.set(bx, 0.55, -7.2);
+        scene.add(bar);
+      }
     }
   }
 
