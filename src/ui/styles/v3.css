@@ -384,9 +384,47 @@
   pointer-events: none;
 }
 
+.act-btn.sprint-circle-btn {
+  grid-column: 2;
+  justify-self: end;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: rgba(16, 31, 57, 0.88);
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+}
+
+.act-btn.sprint-circle-btn.active {
+  background: linear-gradient(180deg, #fbbf24, #f59e0b);
+  color: #071326;
+  border-color: #fef08a;
+}
+
+.autorun-lock-badge {
+  position: absolute;
+  top: -34px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(245, 158, 11, 0.95);
+  color: #071326;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 10px rgba(245, 158, 11, 0.5);
+}
+
 @media (min-width: 900px) and (pointer: fine) {
-  .joystick-zone {
-    display: none;
+  .joystick-zone,
+  .drive-pad,
+  .onfoot-only:not(.capture-wrap) {
+    display: none !important;
+  }
+  .touch-actions.driving-mode {
+    bottom: 20px;
   }
   .gta-minimap {
     top: auto;

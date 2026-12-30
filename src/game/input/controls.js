@@ -15,11 +15,20 @@ export function createInputController({
     pitchDelta: 0,
     jump: false,
     sprint: false,
+    autoRun: false,
     crouch: false,
     slide: false,
     capture: false,
     driveToggle: false,
   };
+  const autoRunBadge = document.getElementById('autorun-lock-badge');
+
+  function setAutoRun(active) {
+    state.autoRun = active;
+    state.sprint = active;
+    buttons.sprint?.classList.toggle('active', active);
+    autoRunBadge?.classList.toggle('hidden', !active);
+  }
 
   // Keyboard state
   const keys = new Set();
@@ -36,15 +45,20 @@ export function createInputController({
     if (e.code === 'KeyE') state.capture = false;
   });
 
-  // Virtual joystick (left thumb)
+  // Virtual joystick (left thumb) with PUBG-style hold-forward Auto-Run Lock
   let joyPointerId = null;
   let joyCenter = { x: 0, y: 0 };
+  let forwardHoldStart = 0;
+  let autoRunArm = false;
   const maxRadius = 42;
 
   joystickZone.addEventListener('pointerdown', (e) => {
     if (joyPointerId !== null) return;
     joyPointerId = e.pointerId;
     joystickZone.setPointerCapture(e.pointerId);
+    if (state.autoRun) setAutoRun(false);
+    forwardHoldStart = 0;
+    autoRunArm = false;
     const rect = joystickZone.getBoundingClientRect();
     joyCenter = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
     updateJoystick(e.clientX, e.clientY);
@@ -61,6 +75,11 @@ export function createInputController({
     state.moveX = 0;
     state.moveZ = 0;
     joystickKnob.style.transform = 'translate(0px, 0px)';
+    forwardHoldStart = 0;
+    if (autoRunArm) {
+      autoRunArm = false;
+      setAutoRun(true);
+    }
   }
   joystickZone.addEventListener('pointerup', resetJoystick);
   joystickZone.addEventListener('pointercancel', resetJoystick);
@@ -76,6 +95,17 @@ export function createInputController({
     joystickKnob.style.transform = `translate(${kx}px, ${ky}px)`;
     state.moveX = kx / maxRadius;
     state.moveZ = ky / maxRadius;
+    if (state.moveZ < -0.78) {
+      if (!forwardHoldStart) forwardHoldStart = performance.now();
+      if (performance.now() - forwardHoldStart >= 480) {
+        autoRunArm = true;
+        autoRunBadge?.classList.remove('hidden');
+      }
+    } else {
+      forwardHoldStart = 0;
+      autoRunArm = false;
+      if (!state.autoRun) autoRunBadge?.classList.add('hidden');
+    }
   }
 
   // Camera drag zone (right side touch + desktop mouse drag)
@@ -103,8 +133,7 @@ export function createInputController({
   });
   buttons.sprint?.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    state.sprint = !state.sprint;
-    buttons.sprint.classList.toggle('active', state.sprint);
+    setAutoRun(!state.autoRun);
   });
   buttons.crouch?.addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -156,12 +185,16 @@ export function createInputController({
     let kx = 0;
     let kz = 0;
     if (keys.has('KeyW') || keys.has('ArrowUp') || driveHold.up) kz -= 1;
-    if (keys.has('KeyS') || keys.has('ArrowDown') || driveHold.down) kz += 1;
+    if (keys.has('KeyS') || keys.has('ArrowDown') || driveHold.down) {
+      kz += 1;
+      if (state.autoRun) setAutoRun(false);
+    }
     if (keys.has('KeyA') || keys.has('ArrowLeft') || driveHold.left) kx -= 1;
     if (keys.has('KeyD') || keys.has('ArrowRight') || driveHold.right) kx += 1;
 
+    const autoForwardZ = state.autoRun && Math.abs(state.moveZ) <= 0.05 && kz === 0 ? -1 : 0;
     const rawX = Math.abs(state.moveX) > 0.05 ? state.moveX : kx;
-    const rawZ = Math.abs(state.moveZ) > 0.05 ? state.moveZ : kz;
+    const rawZ = Math.abs(state.moveZ) > 0.05 ? state.moveZ : kz !== 0 ? kz : autoForwardZ;
     const mag = Math.hypot(rawX, rawZ);
     const nx = mag > 1 ? rawX / mag : rawX;
     const nz = mag > 1 ? rawZ / mag : rawZ;

@@ -180,6 +180,9 @@
       <div id="camera-drag-zone" class="camera-drag-zone" aria-label="Camera look area"></div>
 
       <div id="joystick-zone" class="joystick-zone" aria-label="Movement joystick">
+        <div id="autorun-lock-badge" class="autorun-lock-badge hidden" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4" r="2"/><path d="M7 21l3-7 3 2 2 5M10 14l2-5 4 2 2-2"/></svg>
+        </div>
         <div id="joystick-knob" class="joystick-knob"></div>
       </div>
 
@@ -215,9 +218,8 @@
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 18V6M6 12l6-6 6 6"/></svg>
           <span>JUMP</span>
         </button>
-        <button id="btn-sprint" class="act-btn onfoot-only" type="button">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>
-          <span>SPRINT</span>
+        <button id="btn-sprint" class="act-btn sprint-circle-btn onfoot-only" type="button" aria-label="Auto Sprint">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4.5" r="2"/><path d="M7 21l3-7 3 2 2 5M10 14l2.2-5 3.8 2.2 2.5-2.2"/></svg>
         </button>
         <button id="btn-crouch" class="act-btn onfoot-only" type="button">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
@@ -251,7 +253,6 @@
           <button id="btn-dismiss-rotate" class="btn ghost full" type="button">Continue Anyway</button>
         </div>
       </div>
-      <div class="osm-hud-attr">&copy; OpenStreetMap contributors</div>
 
       <div id="status-banner" class="status-banner hidden"></div>
     </section>
