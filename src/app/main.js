@@ -192,9 +192,61 @@ async function ensureGameClient() {
         driveBtn.textContent = 'EXIT VEHICLE';
       } else if (info.nearVehicleType) {
         driveBtn.classList.remove('hidden');
-        driveBtn.textContent = info.nearVehicleType === 'auto' ? 'DRIVE AUTO' : 'DRIVE CAR';
+        const labelMap = {
+          ama_bus: 'DRIVE AMA BUS',
+          suv: 'DRIVE SUV',
+          bike: 'RIDE BIKE',
+          auto: 'DRIVE AUTO',
+          auto_black: 'DRIVE AUTO',
+          car: 'DRIVE CAR',
+        };
+        driveBtn.textContent = labelMap[info.nearVehicleType] || 'DRIVE VEHICLE';
       } else {
         driveBtn.classList.add('hidden');
+      }
+
+      const mm = document.getElementById('gta-minimap');
+      if (mm && info.playerPos) {
+        const ctx = mm.getContext('2d');
+        const r = 56;
+        ctx.clearRect(0, 0, 112, 112);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(r, r, r - 2, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(0, 0, 112, 112);
+        const scale = 0.72;
+        const toMx = (wx) => r + (wx - info.playerPos.x) * scale;
+        const toMz = (wz) => r + (wz - info.playerPos.z) * scale;
+        // Main Baramunda Corridor & ISBT loop road
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.moveTo(toMx(-62), toMz(0));
+        ctx.lineTo(toMx(125), toMz(0));
+        ctx.moveTo(toMx(38), toMz(0));
+        ctx.lineTo(toMx(38), toMz(65));
+        ctx.stroke();
+        // Vehicle blips
+        for (const v of info.minimapVehicles || []) {
+          ctx.fillStyle = v.type === 'ama_bus' ? '#22c55e' : v.type === 'suv' ? '#ef4444' : '#facc15';
+          ctx.beginPath();
+          ctx.arc(toMx(v.x), toMz(v.z), 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Player heading arrow at center
+        ctx.translate(r, r);
+        ctx.rotate(-info.playerPos.yaw);
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.moveTo(0, -6);
+        ctx.lineTo(4.5, 5);
+        ctx.lineTo(0, 2.5);
+        ctx.lineTo(-4.5, 5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
       }
       const capWrap = document.getElementById('capture-wrap');
       const capBtn = document.getElementById('btn-capture');

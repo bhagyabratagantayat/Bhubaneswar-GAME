@@ -7,10 +7,24 @@ import { resolveWorldCollision } from './collision.js';
  */
 export function stepVehicleSimulation(vehicle, input, dtSec) {
   const isAuto = vehicle.type === 'auto' || vehicle.type === 'auto_black';
-  const maxSpeed = isAuto ? GAME_CONFIG.AUTO_MAX_SPEED : GAME_CONFIG.CAR_MAX_SPEED;
-  const accel = isAuto ? GAME_CONFIG.AUTO_ACCEL : GAME_CONFIG.CAR_ACCEL;
-  const turnSpeed = isAuto ? GAME_CONFIG.AUTO_TURN_SPEED : GAME_CONFIG.CAR_TURN_SPEED;
-  const radius = isAuto ? 1.05 : 1.35;
+  const isBus = vehicle.type === 'ama_bus';
+  const isBike = vehicle.type === 'bike';
+  const maxSpeed = isBus
+    ? GAME_CONFIG.CAR_MAX_SPEED * 0.85
+    : isBike
+      ? GAME_CONFIG.CAR_MAX_SPEED * 1.15
+      : isAuto
+        ? GAME_CONFIG.AUTO_MAX_SPEED
+        : GAME_CONFIG.CAR_MAX_SPEED;
+  const accel = isBus ? GAME_CONFIG.CAR_ACCEL * 0.65 : isAuto ? GAME_CONFIG.AUTO_ACCEL : GAME_CONFIG.CAR_ACCEL;
+  const turnSpeed = isBus
+    ? GAME_CONFIG.CAR_TURN_SPEED * 0.72
+    : isBike
+      ? GAME_CONFIG.AUTO_TURN_SPEED * 1.1
+      : isAuto
+        ? GAME_CONFIG.AUTO_TURN_SPEED
+        : GAME_CONFIG.CAR_TURN_SPEED;
+  const radius = isBus ? 2.1 : isBike ? 0.75 : isAuto ? 1.05 : 1.35;
 
   // Throttle/brake: forward input (negative Z from W/joystick-up means +throttle)
   const throttle = -(Number(input?.throttle) || 0);

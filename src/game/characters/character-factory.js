@@ -34,140 +34,142 @@ export function createCharacterModel(role = 'police', label = '') {
   root.add(bodyPivot);
 
   const matCloth = new THREE.MeshStandardMaterial({
-    color: isChor ? 0xd93843 : 0x1e6fe8,
-    roughness: 0.72,
+    color: isChor ? 0x2c2f36 : 0x1b365d,
+    roughness: 0.68,
     metalness: 0.08,
   });
+  const matShirt = new THREE.MeshStandardMaterial({
+    color: isChor ? 0x111827 : 0xe2e8f0,
+    roughness: 0.72,
+  });
   const matPants = new THREE.MeshStandardMaterial({
-    color: isChor ? 0x1f2937 : 0x122b57,
-    roughness: 0.8,
+    color: isChor ? 0x181c24 : 0x162238,
+    roughness: 0.78,
   });
   const matSkin = new THREE.MeshStandardMaterial({
-    color: 0xe8b282,
-    roughness: 0.65,
+    color: 0xd99e73,
+    roughness: 0.62,
+  });
+  const matHair = new THREE.MeshStandardMaterial({
+    color: 0x171412,
+    roughness: 0.88,
   });
   const matAccent = new THREE.MeshStandardMaterial({
-    color: isChor ? 0x88131d : 0xf7c65b,
-    roughness: 0.45,
-    metalness: 0.25,
+    color: isChor ? 0x991b1b : 0xf59e0b,
+    roughness: 0.4,
+    metalness: 0.35,
   });
   const matDark = new THREE.MeshStandardMaterial({
-    color: 0x0f172a,
-    roughness: 0.85,
+    color: 0x111318,
+    roughness: 0.82,
   });
 
-  // Ground contact shadow + subtle role ring
+  // Natural ground contact shadow (no arcade neon ring)
   const shadow = new THREE.Mesh(
-    new THREE.CircleGeometry(0.42, 20),
-    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35 })
+    new THREE.CircleGeometry(0.36, 20),
+    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28 })
   );
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = 0.02;
+  shadow.position.y = 0.018;
   root.add(shadow);
 
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.46, 0.56, 24),
-    new THREE.MeshBasicMaterial({
-      color: isChor ? 0xff4757 : 0x38bdf8,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.75,
-    })
-  );
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.y = 0.03;
-  root.add(ring);
-
-  // Pelvis & tapered torso
-  const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.18, 10), matPants);
-  pelvis.position.y = 0.84;
+  // Realistic 1.78m human proportions: Pelvis & tailored jacket/shirt torso
+  const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.15, 0.16, 12), matPants);
+  pelvis.position.y = 0.88;
+  pelvis.scale.set(1.06, 1, 0.72);
   pelvis.castShadow = true;
   bodyPivot.add(pelvis);
 
-  const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.17, 0.46, 10), matCloth);
-  chest.position.y = 1.15;
-  chest.scale.set(1.08, 1, 0.72);
+  const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.155, 0.48, 12), matCloth);
+  chest.position.y = 1.18;
+  chest.scale.set(1.12, 1, 0.7);
   chest.castShadow = true;
   bodyPivot.add(chest);
 
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.12, 8), matSkin);
-  neck.position.y = 1.42;
+  // Shirt collar V-front
+  const collar = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.16, 0.04), matShirt);
+  collar.position.set(0, 1.33, 0.125);
+  bodyPivot.add(collar);
+
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.11, 10), matSkin);
+  neck.position.y = 1.46;
+  neck.castShadow = true;
   bodyPivot.add(neck);
 
-  // Head + facial profile
+  // Realistic human head (1:7.5 ratio) + sculpted hair + jaw
   const headGroup = new THREE.Group();
-  headGroup.position.y = 1.59;
-  const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.165, 14, 12), matSkin);
-  cranium.scale.set(0.92, 1.06, 0.96);
+  headGroup.position.y = 1.61;
+  const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.115, 16, 14), matSkin);
+  cranium.scale.set(0.88, 1.08, 0.96);
   cranium.castShadow = true;
   headGroup.add(cranium);
 
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.07, 6), matSkin);
+  const hairTop = new THREE.Mesh(
+    new THREE.SphereGeometry(0.12, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58),
+    matHair
+  );
+  hairTop.scale.set(0.9, 1.06, 1.0);
+  hairTop.position.set(0, 0.015, -0.01);
+  hairTop.rotation.x = -0.15;
+  hairTop.castShadow = true;
+  headGroup.add(hairTop);
+
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.045, 6), matSkin);
   nose.rotation.x = Math.PI / 2;
-  nose.position.set(0, -0.01, 0.16);
+  nose.position.set(0, -0.01, 0.11);
   headGroup.add(nose);
 
   if (!isChor) {
-    // Police cap + curved brim + belt + generic shield patch
-    const capCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.17, 0.09, 12), matPants);
-    capCrown.position.y = 0.13;
+    // Police cap + belt + badge
+    const capCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.118, 0.122, 0.06, 12), matPants);
+    capCrown.position.y = 0.095;
     headGroup.add(capCrown);
-    const capBand = new THREE.Mesh(new THREE.CylinderGeometry(0.172, 0.172, 0.028, 12), matAccent);
-    capBand.position.y = 0.095;
+    const capBand = new THREE.Mesh(new THREE.CylinderGeometry(0.123, 0.123, 0.02, 12), matAccent);
+    capBand.position.y = 0.068;
     headGroup.add(capBand);
-    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.018, 12, 1, false, -0.8, 1.6), matDark);
-    brim.position.set(0, 0.08, 0.07);
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.014, 12, 1, false, -0.8, 1.6), matDark);
+    brim.position.set(0, 0.058, 0.05);
     headGroup.add(brim);
 
-    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.185, 0.07, 10), matDark);
-    belt.position.y = 0.91;
-    belt.scale.set(1.06, 1, 0.74);
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.165, 0.055, 12), matDark);
+    belt.position.y = 0.94;
+    belt.scale.set(1.06, 1, 0.72);
     bodyPivot.add(belt);
-    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.075, 0.04), matAccent);
-    buckle.position.set(0, 0.91, 0.135);
+    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.058, 0.03), matAccent);
+    buckle.position.set(0, 0.94, 0.12);
     bodyPivot.add(buckle);
-    const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.02, 0.02, 5), matAccent);
+    const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.018, 0.018, 5), matAccent);
     shield.rotation.x = Math.PI / 2;
-    shield.position.set(0.11, 1.24, 0.165);
+    shield.position.set(0.1, 1.26, 0.145);
     bodyPivot.add(shield);
   } else {
-    // Chor hoodie collar, beanie, mask, and tapered backpack
-    const beanie = new THREE.Mesh(
-      new THREE.SphereGeometry(0.175, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55),
-      matAccent
-    );
-    beanie.position.y = 0.05;
-    headGroup.add(beanie);
-    const mask = new THREE.Mesh(new THREE.CylinderGeometry(0.162, 0.15, 0.1, 12), matDark);
-    mask.position.y = -0.045;
-    mask.scale.set(0.95, 1, 1.02);
-    headGroup.add(mask);
-
-    const sack = new THREE.Mesh(new THREE.CapsuleGeometry(0.13, 0.16, 4, 8), matPants);
-    sack.position.set(0, 1.13, -0.2);
-    sack.rotation.x = 0.15;
+    // Chor dark jacket + subtle backpack
+    const sack = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, 0.12), matDark);
+    sack.position.set(0, 1.16, -0.17);
+    sack.castShadow = true;
     bodyPivot.add(sack);
   }
   bodyPivot.add(headGroup);
 
-  // Articulated Arms (Shoulder -> Upper Arm -> Elbow -> Forearm -> Hand)
+  // Full-sleeved Articulated Arms (Shoulder -> Upper Arm -> Elbow -> Forearm -> Hand)
   function buildArm(side) {
     const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.28, 1.33, 0);
-    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.058, 0.28, 8), matCloth);
-    upper.position.y = -0.14;
+    shoulder.position.set(side * 0.25, 1.36, 0);
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.048, 0.29, 10), matCloth);
+    upper.position.y = -0.145;
     upper.castShadow = true;
     shoulder.add(upper);
 
     const elbow = new THREE.Group();
-    elbow.position.y = -0.28;
-    const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.046, 0.26, 8), matSkin);
-    fore.position.y = -0.13;
+    elbow.position.y = -0.29;
+    const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.038, 0.27, 10), matCloth);
+    fore.position.y = -0.135;
     fore.castShadow = true;
     elbow.add(fore);
 
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), matSkin);
-    hand.position.y = -0.27;
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.038, 8, 8), matSkin);
+    hand.position.y = -0.28;
+    hand.castShadow = true;
     elbow.add(hand);
 
     shoulder.add(elbow);
@@ -175,24 +177,24 @@ export function createCharacterModel(role = 'police', label = '') {
     return { shoulder, elbow };
   }
 
-  // Articulated Legs (Hip -> Thigh -> Knee -> Shin -> Boot)
+  // Articulated Legs (Hip -> Thigh -> Knee -> Shin -> Shoe)
   function buildLeg(side) {
     const hip = new THREE.Group();
-    hip.position.set(side * 0.115, 0.78, 0);
-    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.072, 0.38, 8), matPants);
-    thigh.position.y = -0.19;
+    hip.position.set(side * 0.098, 0.82, 0);
+    const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.062, 0.41, 10), matPants);
+    thigh.position.y = -0.205;
     thigh.castShadow = true;
     hip.add(thigh);
 
     const knee = new THREE.Group();
-    knee.position.y = -0.38;
-    const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.056, 0.36, 8), matPants);
-    shin.position.y = -0.18;
+    knee.position.y = -0.41;
+    const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.046, 0.39, 10), matPants);
+    shin.position.y = -0.195;
     shin.castShadow = true;
     knee.add(shin);
 
-    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 0.22), matDark);
-    boot.position.set(0, -0.36, 0.04);
+    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.085, 0.21), matDark);
+    boot.position.set(0, -0.39, 0.045);
     boot.castShadow = true;
     knee.add(boot);
 
@@ -253,8 +255,9 @@ export function createCharacterModel(role = 'police', label = '') {
       rShoX = s * amp * 0.85;
       lElbX = -0.55;
       rElbX = -0.55;
-      targetBodyY = Math.abs(Math.cos(phase)) * (animState === 'sprint' ? 0.07 : 0.04);
-      targetBodyPitch = animState === 'sprint' ? 0.14 : 0.06;
+      targetBodyY = Math.abs(Math.cos(phase)) * (animState === 'sprint' ? 0.065 : 0.035);
+      targetBodyPitch = animState === 'sprint' ? 0.22 : 0.12;
+      bodyPivot.rotation.y = THREE.MathUtils.lerp(bodyPivot.rotation.y, Math.sin(phase) * 0.08, blend);
     } else if (animState === 'jump' || animState === 'fall') {
       lHipX = -0.55;
       rHipX = 0.35;

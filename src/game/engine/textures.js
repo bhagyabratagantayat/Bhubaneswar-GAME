@@ -152,3 +152,105 @@ export function createIsbtFasciaTexture() {
   ctx.fillText('BARAMUNDA ISBT • BHUBANESWAR', 512, 130);
   return new THREE.CanvasTexture(canvas);
 }
+
+export function createLateriteDirtTexture(repeatX = 36, repeatY = 24) {
+  const { canvas, ctx } = makeCanvas(256, 256);
+  ctx.fillStyle = '#a87454';
+  ctx.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 3200; i++) {
+    const shade = Math.random();
+    ctx.fillStyle =
+      shade < 0.35
+        ? 'rgba(122, 74, 46, 0.35)'
+        : shade < 0.7
+          ? 'rgba(196, 148, 112, 0.3)'
+          : 'rgba(84, 52, 34, 0.25)';
+    ctx.fillRect(Math.random() * 256, Math.random() * 256, 3, 3);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatY);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function createLeafClusterTexture() {
+  const { canvas, ctx } = makeCanvas(256, 256);
+  ctx.clearRect(0, 0, 256, 256);
+  const greens = ['#1f5f24', '#2d7a32', '#3a913f', '#4ca64e', '#1a4d1e'];
+  for (let i = 0; i < 110; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const rad = Math.sqrt(Math.random()) * 92;
+    const cx = 128 + Math.cos(angle) * rad;
+    const cy = 128 + Math.sin(angle) * rad;
+    ctx.fillStyle = greens[i % greens.length];
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 18 + Math.random() * 14, 10 + Math.random() * 8, angle, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function createBarkTexture() {
+  const { canvas, ctx } = makeCanvas(128, 256);
+  ctx.fillStyle = '#5c4636';
+  ctx.fillRect(0, 0, 128, 256);
+  for (let x = 0; x < 128; x += 6) {
+    ctx.fillStyle = x % 12 === 0 ? '#433226' : '#6e5442';
+    ctx.fillRect(x, 0, 3, 256);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function createLicensePlateTexture(plate = 'OD 02 CZ 2366') {
+  const { canvas, ctx } = makeCanvas(256, 64);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(0, 0, 256, 64);
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(2, 2, 252, 60);
+  ctx.fillStyle = '#1d4ed8';
+  ctx.fillRect(6, 6, 22, 52);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 12px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('IND', 17, 46);
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 28px monospace';
+  ctx.fillText(plate, 140, 42);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+export function createAmaBusSideTexture() {
+  const { canvas, ctx } = makeCanvas(512, 160);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(0, 0, 512, 160);
+  ctx.fillStyle = '#22c55e';
+  ctx.fillRect(0, 0, 512, 34);
+  ctx.fillRect(0, 128, 512, 32);
+  ctx.fillStyle = '#dc2626';
+  ctx.beginPath();
+  ctx.arc(256, 80, 32, 0, Math.PI * 2);
+  ctx.strokeStyle = '#dc2626';
+  ctx.lineWidth = 6;
+  ctx.stroke();
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 18px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('AMA BUS', 256, 86);
+  ctx.fillStyle = '#166534';
+  ctx.font = 'bold 20px system-ui, sans-serif';
+  ctx.fillText('ELECTRIC BUS • ZERO EMISSION', 256, 24);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}

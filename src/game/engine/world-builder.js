@@ -8,6 +8,10 @@ import {
   createAsianBusBannersTexture,
   createMahadevShopTexture,
   createIsbtFasciaTexture,
+  createLateriteDirtTexture,
+  createLeafClusterTexture,
+  createBarkTexture,
+  createAmaBusSideTexture,
 } from './textures.js';
 
 const CHUNK_SIZE = 140;
@@ -88,39 +92,47 @@ function buildOdishaTemple(x, z) {
   return grp;
 }
 
-function buildParkedBus(x, z, yaw) {
+function buildParkedBus(x, z, yaw, amaBus = false) {
   const grp = new THREE.Group();
   grp.position.set(x, 0, z);
   grp.rotation.y = yaw;
 
+  const sideMat = amaBus
+    ? new THREE.MeshStandardMaterial({ map: createAmaBusSideTexture(), roughness: 0.4, metalness: 0.1 })
+    : new THREE.MeshStandardMaterial({ color: 0x1d6fe8, roughness: 0.45, metalness: 0.1 });
+
   const body = new THREE.Mesh(
     new THREE.BoxGeometry(2.6, 2.7, 9.6),
-    new THREE.MeshStandardMaterial({ color: 0x1d6fe8, roughness: 0.5 })
+    amaBus ? [sideMat, sideMat, new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.4 }), sideMat, sideMat, sideMat] : sideMat
   );
   body.position.y = 1.65;
   body.castShadow = true;
+  body.receiveShadow = true;
   grp.add(body);
 
-  const stripe = new THREE.Mesh(
-    new THREE.BoxGeometry(2.66, 0.45, 9.65),
-    new THREE.MeshBasicMaterial({ color: 0xf8fafc })
-  );
-  stripe.position.y = 1.65;
-  grp.add(stripe);
+  if (!amaBus) {
+    const stripe = new THREE.Mesh(
+      new THREE.BoxGeometry(2.66, 0.45, 9.65),
+      new THREE.MeshBasicMaterial({ color: 0xf8fafc })
+    );
+    stripe.position.y = 1.65;
+    grp.add(stripe);
+  }
 
   const glass = new THREE.Mesh(
     new THREE.BoxGeometry(2.64, 0.85, 8.8),
-    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.2 })
+    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.15, metalness: 0.35 })
   );
   glass.position.y = 2.35;
   grp.add(glass);
 
   const wheelGeo = new THREE.CylinderGeometry(0.45, 0.45, 0.3, 12);
   wheelGeo.rotateZ(Math.PI / 2);
-  const wheelMat = new THREE.MeshLambertMaterial({ color: 0x111827 });
+  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85 });
   for (const [wx, wz] of [[-1.25, 3.1], [1.25, 3.1], [-1.25, -3.1], [1.25, -3.1]]) {
     const w = new THREE.Mesh(wheelGeo, wheelMat);
     w.position.set(wx, 0.45, wz);
+    w.castShadow = true;
     grp.add(w);
   }
   return grp;
@@ -134,10 +146,10 @@ export function buildBhubaneswarWorld(scene) {
   scene.background = new THREE.Color(0x9bc4eb);
   scene.fog = new THREE.FogExp2(0xb7d4ef, 0.0028);
 
-  // Warm sunlit earth ground
+  // Warm sunlit Odisha laterite earth ground
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(580, 580),
-    new THREE.MeshLambertMaterial({ color: 0x9c9482 })
+    new THREE.MeshStandardMaterial({ map: createLateriteDirtTexture(52, 52), roughness: 0.94, metalness: 0.02 })
   );
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
@@ -183,10 +195,11 @@ export function buildBhubaneswarWorld(scene) {
   }
 
   // Continuous 185m paved Baramunda corridor (x = -62 to +125) with procedural asphalt & sidewalks
-  const asphaltTex = createAsphaltTexture(28, 2);
+  const asphaltTex = createAsphaltTexture(32, 3);
+  asphaltTex.colorSpace = THREE.SRGBColorSpace;
   const mainAsphalt = new THREE.Mesh(
     new THREE.PlaneGeometry(188, 13.6),
-    new THREE.MeshLambertMaterial({ map: asphaltTex })
+    new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.82, metalness: 0.06 })
   );
   mainAsphalt.rotation.x = -Math.PI / 2;
   mainAsphalt.position.set(32, 0.035, 0);
@@ -195,7 +208,8 @@ export function buildBhubaneswarWorld(scene) {
 
   // Concrete sidewalks + Black-and-White Checkered Curbs on BOTH sides (matching MAP.mp4 & screenshots)
   const sidewalkTex = createSidewalkTexture(56, 1);
-  const sidewalkMat = new THREE.MeshLambertMaterial({ map: sidewalkTex });
+  sidewalkTex.colorSpace = THREE.SRGBColorSpace;
+  const sidewalkMat = new THREE.MeshStandardMaterial({ map: sidewalkTex, roughness: 0.88 });
   const curbL = new THREE.Mesh(new THREE.BoxGeometry(188, 0.18, 2.4), sidewalkMat);
   curbL.position.set(32, 0.09, -6.9);
   curbL.receiveShadow = true;
@@ -401,12 +415,12 @@ export function buildBhubaneswarWorld(scene) {
     }
   }
 
-  // Parked Odisha Buses at Baramunda Bus Stand bays
-  scene.add(buildParkedBus(50, 62, Math.PI / 2));
-  scene.add(buildParkedBus(64, 62, Math.PI / 2));
+  // Parked Odisha Buses at Baramunda Bus Stand bays (AMA Electric Bus + Blue Mo Bus)
+  scene.add(buildParkedBus(50, 62, Math.PI / 2, true));
+  scene.add(buildParkedBus(64, 62, Math.PI / 2, false));
 
   // Boundary walls
-  const boundMat = new THREE.MeshLambertMaterial({ color: 0x64748b });
+  const boundMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 });
   for (const s of LEVEL_DATA.solids) {
     if (s.kind !== 'boundary') continue;
     const m = new THREE.Mesh(new THREE.BoxGeometry(s.w, s.h, s.d), boundMat);
@@ -421,69 +435,184 @@ export function buildBhubaneswarWorld(scene) {
   }
   const poleMesh = new THREE.InstancedMesh(
     new THREE.CylinderGeometry(0.1, 0.14, 5.5, 6),
-    new THREE.MeshLambertMaterial({ color: 0x334155 }),
+    new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.4, roughness: 0.5 }),
     lampPts.length
   );
   const armMesh = new THREE.InstancedMesh(
     new THREE.BoxGeometry(2.2, 0.14, 0.16),
-    new THREE.MeshLambertMaterial({ color: 0x334155 }),
+    new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.4, roughness: 0.5 }),
     lampPts.length
   );
   lampPts.forEach((p, i) => {
     dummy.position.set(p.x, 2.75, p.z);
+    dummy.rotation.set(0, 0, 0);
     dummy.updateMatrix();
     poleMesh.setMatrixAt(i, dummy.matrix);
     dummy.position.set(p.x, 5.45, p.z);
     dummy.updateMatrix();
     armMesh.setMatrixAt(i, dummy.matrix);
   });
+  poleMesh.castShadow = true;
   scene.add(poleMesh);
   scene.add(armMesh);
 
-  // Lush Green Avenue Trees (right park, 160m) — high canopy (>=3.2m) so characters & camera stay clear
-  const treeCount = 72;
+  // Overhead festival bunting flags strung across the Baramunda road (like GTA Bhubaneswar video)
+  const buntingColors = [0xef4444, 0xfbbf24, 0x22c55e, 0x3b82f6, 0xf97316];
+  const flagGeo = new THREE.ConeGeometry(0.18, 0.34, 3);
+  flagGeo.rotateX(Math.PI);
+  for (const bx of [-26, 0, 26, 52, 78]) {
+    const wire = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.015, 0.015, 14.4, 4),
+      new THREE.MeshBasicMaterial({ color: 0x1e293b })
+    );
+    wire.rotation.x = Math.PI / 2;
+    wire.position.set(bx, 5.4, 0);
+    scene.add(wire);
+    for (let f = 0; f < 16; f++) {
+      const fz = -6.2 + f * 0.82;
+      const flag = new THREE.Mesh(
+        flagGeo,
+        new THREE.MeshBasicMaterial({ color: buntingColors[f % buntingColors.length] })
+      );
+      flag.position.set(bx, 5.22 - Math.sin((f / 15) * Math.PI) * 0.35, fz);
+      scene.add(flag);
+    }
+  }
+
+  // Lush Realistic Shade Trees (both right park & left sidewalk) with bark texture + leaf-cluster cards casting dappled shadows
+  const barkTex = createBarkTexture();
+  const leafTex = createLeafClusterTexture();
+  const treeCoords = [];
+  for (let i = 0; i < 32; i++) {
+    treeCoords.push({ x: -42 + i * 5.2, z: 9.6, s: 0.92 + (i % 3) * 0.14 });
+    treeCoords.push({ x: -40 + i * 5.2, z: 14.6, s: 1.0 + (i % 2) * 0.16 });
+  }
+  // Left-side avenue trees near Travel Shops & Maa Kali Temple (matching Street View)
+  for (const lx of [-48, -32, -20, -4, 14, 30]) {
+    treeCoords.push({ x: lx, z: -7.9, s: 1.05 });
+  }
+
   const trunkMesh = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.16, 0.24, 3.2, 6),
-    new THREE.MeshLambertMaterial({ color: 0x5c4033 }),
-    treeCount
+    new THREE.CylinderGeometry(0.16, 0.25, 3.6, 7),
+    new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.92 }),
+    treeCoords.length
   );
-  const crownMesh = new THREE.InstancedMesh(
-    new THREE.DodecahedronGeometry(1.5, 1),
-    new THREE.MeshLambertMaterial({ color: 0x2f7d32 }),
-    treeCount
-  );
-  for (let i = 0; i < treeCount; i++) {
-    const tx = -36 + (i % 36) * 4.5;
-    const tz = i < 36 ? 10.5 : 14.5;
-    dummy.position.set(tx, 1.6, tz);
+  trunkMesh.castShadow = true;
+  trunkMesh.receiveShadow = true;
+
+  // 3 crossed foliage cards per tree for natural leafy silhouette + dappled shadows
+  const leafCardGeo = new THREE.PlaneGeometry(4.2, 3.4);
+  const leafMat = new THREE.MeshStandardMaterial({
+    map: leafTex,
+    alphaTest: 0.35,
+    side: THREE.DoubleSide,
+    roughness: 0.85,
+  });
+  const crownMesh = new THREE.InstancedMesh(leafCardGeo, leafMat, treeCoords.length * 3);
+  crownMesh.castShadow = true;
+  crownMesh.receiveShadow = true;
+
+  let leafIdx = 0;
+  treeCoords.forEach((tc, i) => {
+    dummy.position.set(tc.x, 1.8 * tc.s, tc.z);
+    dummy.rotation.set(0, (i * 1.1) % Math.PI, 0);
+    dummy.scale.set(tc.s, tc.s, tc.s);
     dummy.updateMatrix();
     trunkMesh.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(tx, 4.3, tz);
-    dummy.updateMatrix();
-    crownMesh.setMatrixAt(i, dummy.matrix);
-  }
+
+    for (let c = 0; c < 3; c++) {
+      dummy.position.set(tc.x, 4.45 * tc.s, tc.z);
+      dummy.rotation.set(0.18 * (c - 1), (c * Math.PI) / 3 + i * 0.4, 0);
+      dummy.scale.set(tc.s, tc.s, tc.s);
+      dummy.updateMatrix();
+      crownMesh.setMatrixAt(leafIdx++, dummy.matrix);
+    }
+  });
   scene.add(trunkMesh);
   scene.add(crownMesh);
+
+  // Parked Scooters & Motorcycles outside Zone 1 Travel Shops
+  const scooterBodyMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.35 });
+  const scooterWheelMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85 });
+  for (const [sx, sz, syaw] of [
+    [-47, -6.5, 0.25],
+    [-42.5, -6.6, -0.15],
+    [-33.5, -6.5, 0.35],
+    [-28.8, -6.6, 0.1],
+    [-21.5, -6.5, -0.22],
+  ]) {
+    const sc = new THREE.Group();
+    sc.position.set(sx, 0.18, sz);
+    sc.rotation.y = syaw;
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.55, 1.45), scooterBodyMat);
+    frame.position.y = 0.45;
+    frame.castShadow = true;
+    sc.add(frame);
+    const handlebar = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.08, 0.12), scooterBodyMat);
+    handlebar.position.set(0, 0.92, 0.48);
+    sc.add(handlebar);
+    for (const wz of [-0.52, 0.52]) {
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.12, 10), scooterWheelMat);
+      w.rotation.z = Math.PI / 2;
+      w.position.set(0, 0.22, wz);
+      sc.add(w);
+    }
+    scene.add(sc);
+  }
+
+  // Ambient sidewalk pedestrians (alive Bhubaneswar street feel)
+  const pedestrians = [];
+  const pedColors = [0xef4444, 0xf59e0b, 0x0ea5e9, 0x10b981];
+  for (let i = 0; i < 4; i++) {
+    const pGrp = new THREE.Group();
+    const shirt = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.16, 0.15, 0.52, 8),
+      new THREE.MeshStandardMaterial({ color: pedColors[i], roughness: 0.75 })
+    );
+    shirt.position.y = 1.15;
+    shirt.castShadow = true;
+    const pants = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.14, 0.12, 0.72, 8),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 })
+    );
+    pants.position.y = 0.52;
+    pants.castShadow = true;
+    const head = new THREE.Mesh(
+      new THREE.SphereGeometry(0.13, 10, 8),
+      new THREE.MeshStandardMaterial({ color: 0xd99b72, roughness: 0.65 })
+    );
+    head.position.y = 1.56;
+    head.castShadow = true;
+    pGrp.add(shirt, pants, head);
+    const startX = -45 + i * 28;
+    const zLane = i % 2 === 0 ? -6.9 : 6.8;
+    pGrp.position.set(startX, 0.18, zLane);
+    scene.add(pGrp);
+    pedestrians.push({ mesh: pGrp, minX: -52, maxX: 95, dir: i % 2 === 0 ? 1 : -1, speed: 1.3 + (i % 2) * 0.3 });
+  }
 
   // Multi-frond Coconut Palms behind temple & shops
   const palmCount = 18;
   const palmTrunk = new THREE.InstancedMesh(
     new THREE.CylinderGeometry(0.15, 0.24, 7.8, 6),
-    new THREE.MeshLambertMaterial({ color: 0x6d523c }),
+    new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.92 }),
     palmCount
   );
+  palmTrunk.castShadow = true;
   const frondGeo = new THREE.BoxGeometry(2.6, 0.1, 0.55);
   const palmLeaf = new THREE.InstancedMesh(
     frondGeo,
-    new THREE.MeshLambertMaterial({ color: 0x3a8f3e }),
+    new THREE.MeshStandardMaterial({ color: 0x3a8f3e, roughness: 0.75 }),
     palmCount * 6
   );
+  palmLeaf.castShadow = true;
   let frondIdx = 0;
   for (let i = 0; i < palmCount; i++) {
     const px = -28 + i * 7.5;
     const pz = -19 - (i % 2) * 3;
     dummy.position.set(px, 3.9, pz);
     dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
     palmTrunk.setMatrixAt(i, dummy.matrix);
 
@@ -491,6 +620,7 @@ export function buildBhubaneswarWorld(scene) {
       const ang = (f / 6) * Math.PI * 2;
       dummy.position.set(px + Math.cos(ang) * 1.1, 7.75, pz + Math.sin(ang) * 1.1);
       dummy.rotation.set(0, -ang, -0.28);
+      dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       palmLeaf.setMatrixAt(frondIdx++, dummy.matrix);
     }
@@ -498,12 +628,18 @@ export function buildBhubaneswarWorld(scene) {
   scene.add(palmTrunk);
   scene.add(palmLeaf);
 
-  function updateStreaming(px, pz) {
+  function updateStreaming(px, pz, dt = 0.016) {
     const pcx = Math.floor(px / CHUNK_SIZE);
     const pcz = Math.floor(pz / CHUNK_SIZE);
     for (const [key, grp] of chunks.entries()) {
       const [cx, cz] = key.split(',').map(Number);
       grp.visible = Math.abs(cx - pcx) <= 2 && Math.abs(cz - pcz) <= 2;
+    }
+    for (const ped of pedestrians) {
+      ped.mesh.position.x += ped.dir * ped.speed * dt;
+      if (ped.mesh.position.x > ped.maxX) ped.dir = -1;
+      if (ped.mesh.position.x < ped.minX) ped.dir = 1;
+      ped.mesh.rotation.y = ped.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
     }
   }
 

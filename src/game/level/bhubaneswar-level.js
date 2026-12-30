@@ -90,20 +90,22 @@ function pickClearNear(targetX, targetZ, exclude = []) {
   return best ? { x: best.x, y: 0.2, z: best.z } : { x: targetX, y: 0.2, z: targetZ };
 }
 
-// Police spawn right near Baramunda Street View reference (0, 0) facing the temple/road;
-// Chor spawns down the road near Baramunda Bus Stand loop.
-const policeSpawn1 = pickClearNear(-6, 0);
-const policeSpawn2 = pickClearNear(18, 2, [policeSpawn1]);
-const policeSpawn3 = pickClearNear(-24, 4, [policeSpawn1, policeSpawn2]);
-const chorSpawn = pickClearNear(48, 36, [policeSpawn1, policeSpawn2, policeSpawn3]);
+// Spawn directly on the paved Baramunda Corridor facing Maa Kali Temple & Baramunda ISBT
+const policeSpawn1 = { x: -6, y: 0.2, z: 0.5 };
+const policeSpawn2 = { x: 12, y: 0.2, z: 2.2 };
+const policeSpawn3 = { x: -22, y: 0.2, z: -2.0 };
+const chorSpawn = { x: 32, y: 0.2, z: -1.5 };
 
 // Initial driveable vehicles placed along real Baramunda roads
 const initialVehicles = [
-  { id: 'car_1', type: 'car', x: 10, y: 0, z: 1.5, yaw: Math.PI / 2 },              // White Sedan Car near temple road
+  { id: 'suv_1', type: 'suv', x: 4, y: 0, z: 2.2, yaw: Math.PI / 2 },                // Red/Black Brezza SUV (OD 02 CZ 2366)
+  { id: 'car_1', type: 'car', x: 14, y: 0, z: -1.8, yaw: Math.PI / 2 },             // White Sedan Car near temple road
+  { id: 'bike_1', type: 'bike', x: -2, y: 0, z: -4.7, yaw: Math.PI / 2 },           // Royal Enfield Motorcycle
+  { id: 'ama_bus_1', type: 'ama_bus', x: 26, y: 0, z: 2.4, yaw: Math.PI / 2 },      // Driveable Green/White AMA Electric Bus
   { id: 'auto_1', type: 'auto', x: -10, y: 0, z: -4.2, yaw: Math.PI / 2 },          // Green/Yellow Auto near temple
   { id: 'auto_2', type: 'auto', x: -16, y: 0, z: -4.2, yaw: Math.PI / 2 },          // Second Green/Yellow Auto
   { id: 'auto_black_1', type: 'auto_black', x: -32, y: 0, z: -4.2, yaw: Math.PI / 2 }, // Black/Yellow Auto at asianbus.in
-  { id: 'auto_black_2', type: 'auto_black', x: 34, y: 0, z: -4.2, yaw: Math.PI / 2 },  // Black/Yellow Auto at ISBT entrance
+  { id: 'auto_black_2', type: 'auto_black', x: 38, y: 0, z: -4.2, yaw: Math.PI / 2 },  // Black/Yellow Auto at ISBT entrance
   { id: 'car_2', type: 'car', x: 42, y: 0, z: 42, yaw: 0 },                         // White Sedan near Bus Stand bays
   { id: 'auto_3', type: 'auto', x: 36, y: 0, z: 24, yaw: Math.PI },                 // Auto near Bus Stand road
 ];

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { GAME_CONFIG } from '../config/game-config.js';
 import { buildBhubaneswarWorld } from './world-builder.js';
 import { createCharacterModel } from '../characters/character-factory.js';
@@ -33,16 +34,52 @@ export async function createGameClient({
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setSize(canvasContainer.clientWidth, canvasContainer.clientHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-  renderer.shadowMap.enabled = false;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
   canvasContainer.innerHTML = '';
   canvasContainer.appendChild(renderer.domElement);
 
-  // Readable golden-dusk Bhubaneswar lighting
-  const hemi = new THREE.HemisphereLight(0xcfe4ff, 0x3b485e, 1.35);
+  // Realistic Odisha afternoon Sky + PMREM environment reflections
+  const sky = new Sky();
+  sky.scale.setScalar(4500);
+  scene.add(sky);
+  const skyUniforms = sky.material.uniforms;
+  skyUniforms['turbidity'].value = 4.5;
+  skyUniforms['rayleigh'].value = 1.4;
+  skyUniforms['mieCoefficient'].value = 0.004;
+  skyUniforms['mieDirectionalG'].value = 0.82;
+  const sunVec = new THREE.Vector3();
+  const phi = THREE.MathUtils.degToRad(90 - 44); // 44 deg afternoon sun elevation
+  const theta = THREE.MathUtils.degToRad(140);
+  sunVec.setFromSphericalCoords(1, phi, theta);
+  skyUniforms['sunPosition'].value.copy(sunVec);
+  try {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(sky, 0.04).texture;
+    pmrem.dispose();
+  } catch {
+    // Fallback gracefully on headless software WebGL if PMREM is unavailable
+  }
+
+  // Warm Bhubaneswar afternoon sunlight with crisp soft shadows
+  const hemi = new THREE.HemisphereLight(0xdbeafe, 0x8b6f56, 0.95);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xffe0b2, 1.45);
-  sun.position.set(45, 70, -35);
+  const sun = new THREE.DirectionalLight(0xfff1d6, 2.15);
+  sun.position.set(28, 38, 22);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.near = 2;
+  sun.shadow.camera.far = 140;
+  sun.shadow.camera.left = -36;
+  sun.shadow.camera.right = 36;
+  sun.shadow.camera.top = 36;
+  sun.shadow.camera.bottom = -36;
+  sun.shadow.bias = -0.0005;
   scene.add(sun);
+  scene.add(sun.target);
 
   function computeCameraMaxDist(ox, oy, oz, dx, dy, dz, maxDist) {
     let bestT = 1;
@@ -183,7 +220,8 @@ export async function createGameClient({
 
     physics.setPosition(spawn.x, spawn.y, spawn.z);
 
-    myModel = createCharacterModel(role, role === 'chor' ? 'CHOR' : 'POLICE');
+    myModel = createCharacterModel(role, '');
+    camYaw = -Math.PI / 2;
     myModel.group.position.set(spawn.x, spawn.y, spawn.z);
     scene.add(myModel.group);
 
@@ -486,6 +524,10 @@ export async function createGameClient({
         onLocalResult?.({ winner: 'chor', reason: 'time_expired', timeRemaining: 0 });
         return;
       }
+      const minimapVehicles = [];
+      for (const v of vehicles.values()) {
+        minimapVehicles.push({ x: v.x, z: v.z, type: v.type });
+      }
       onHudUpdate?.({
         stamina: localPos.stamina,
         fps: currentFps,
@@ -494,8 +536,14 @@ export async function createGameClient({
         captureProgress: progress,
         nearVehicleType,
         isDriving: Boolean(myDrivingVehicleId),
+        playerPos: { x: localPos.x, z: localPos.z, yaw: localPos.yaw },
+        minimapVehicles,
       });
     } else {
+      const minimapVehicles = [];
+      for (const v of vehicles.values()) {
+        minimapVehicles.push({ x: v.x, z: v.z, type: v.type });
+      }
       onHudUpdate?.({
         stamina: localPos.stamina,
         fps: currentFps,
@@ -503,10 +551,15 @@ export async function createGameClient({
         captureProgress: remoteCaptureProgress,
         nearVehicleType,
         isDriving: Boolean(myDrivingVehicleId),
+        playerPos: { x: localPos.x, z: localPos.z, yaw: localPos.yaw },
+        minimapVehicles,
       });
     }
 
-    worldVisuals.updateStreaming(localPos.x, localPos.z);
+    worldVisuals.updateStreaming(localPos.x, localPos.z, dt);
+    sun.position.set(localPos.x + 28, 38, localPos.z + 22);
+    sun.target.position.set(localPos.x, 0, localPos.z);
+    sun.target.updateMatrixWorld();
 
     // Interpolate remote actors
     const lerpAlpha = Math.min(1, dt * 12);
@@ -521,15 +574,15 @@ export async function createGameClient({
       chorSightActor.model.updateAnimation(chorSightActor.animState, dt);
     }
 
-    // Third-person camera with solid building collision raycast (pulls out while driving)
-    const camDist = myDrivingVehicleId ? 8.2 : 6.0;
+    // Third-person GTA-style chase camera with solid building collision raycast
+    const camDist = myDrivingVehicleId ? 7.2 : 4.2;
     if (myDrivingVehicleId) {
       const targetCamYaw = localPos.yaw + Math.PI;
       const diff = Math.atan2(Math.sin(targetCamYaw - camYaw), Math.cos(targetCamYaw - camYaw));
       camYaw += diff * Math.min(1, dt * 3.5);
     }
     const lookX = localPos.x;
-    const lookY = localPos.y + 1.35;
+    const lookY = localPos.y + 1.48;
     const lookZ = localPos.z;
     const dirX = Math.sin(camYaw) * Math.cos(camPitch);
     const dirY = Math.sin(camPitch);
