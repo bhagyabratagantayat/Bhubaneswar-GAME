@@ -2,8 +2,10 @@ import * as THREE from 'three';
 import { GAME_CONFIG } from '../config/game-config.js';
 import { buildBhubaneswarWorld } from './world-builder.js';
 import { createCharacterModel } from '../characters/character-factory.js';
+import { createVehicleModel } from '../vehicles/vehicle-factory.js';
 import { createRapierWorld } from '../physics/rapier-world.js';
 import { LEVEL_DATA } from '../level/bhubaneswar-level.js';
+import { stepVehicleSimulation } from '../../../server/src/simulation/vehicle-physics.js';
 
 /**
  * Real-time Three.js + Rapier 3D game client for CHOR DHARA V3.
@@ -14,6 +16,7 @@ export async function createGameClient({
   inputController,
   onHudUpdate,
   onSendInput,
+  onToggleDrive,
   onLocalResult,
 }) {
   const scene = new THREE.Scene();
@@ -110,6 +113,10 @@ export async function createGameClient({
   const remoteActors = new Map(); // id -> { model, targetPos, targetYaw, animState }
   let chorSightActor = null;
 
+  // Vehicles map: id -> { id, type, x, z, yaw, speed, driverSessionId, model }
+  const vehicles = new Map();
+  let myDrivingVehicleId = '';
+
   // Local QA Bot (only used in offline Solo/BOT mode, clearly labeled BOT)
   let localMode = false;
   let localTimer = GAME_CONFIG.MATCH_DURATION_SEC;
@@ -154,8 +161,25 @@ export async function createGameClient({
     localPos.vy = 0;
     localPos.grounded = true;
     localPos.stamina = GAME_CONFIG.MAX_STAMINA;
-    localPos.yaw = role === 'chor' ? 0 : Math.PI;
-    camYaw = role === 'chor' ? Math.PI : 0;
+    localPos.yaw = role === 'chor' ? 0 : Math.PI / 2;
+    camYaw = role === 'chor' ? Math.PI : -Math.PI / 2;
+    myDrivingVehicleId = '';
+
+    // Spawn vehicles for Baramunda world
+    for (const v of vehicles.values()) scene.remove(v.model.group);
+    vehicles.clear();
+    for (const iv of LEVEL_DATA.initialVehicles || []) {
+      const model = createVehicleModel(iv.type);
+      model.group.position.set(iv.x, 0, iv.z);
+      model.group.rotation.y = iv.yaw;
+      scene.add(model.group);
+      vehicles.set(iv.id, {
+        ...iv,
+        speed: 0,
+        driverSessionId: '',
+        model,
+      });
+    }
 
     physics.setPosition(spawn.x, spawn.y, spawn.z);
 
@@ -191,15 +215,43 @@ export async function createGameClient({
 
   function applyServerSelfState(s) {
     if (!s || localMode) return;
-    // Smooth reconciliation if server deviates > 0.6m
-    const err = Math.hypot(s.x - localPos.x, s.z - localPos.z);
-    if (err > 0.6) {
+    myDrivingVehicleId = s.drivingVehicleId || '';
+    if (myDrivingVehicleId) {
       localPos.x = s.x;
       localPos.y = s.y;
       localPos.z = s.z;
+      localPos.yaw = s.yaw;
       physics.setPosition(s.x, s.y, s.z);
+    } else {
+      // Smooth reconciliation if server deviates > 0.6m
+      const err = Math.hypot(s.x - localPos.x, s.z - localPos.z);
+      if (err > 0.6) {
+        localPos.x = s.x;
+        localPos.y = s.y;
+        localPos.z = s.z;
+        physics.setPosition(s.x, s.y, s.z);
+      }
     }
     localPos.stamina = s.stamina;
+  }
+
+  function syncVehicles(vehiclesMap) {
+    if (!vehiclesMap) return;
+    vehiclesMap.forEach((sv, id) => {
+      let v = vehicles.get(id);
+      if (!v) {
+        const model = createVehicleModel(sv.type);
+        scene.add(model.group);
+        v = { id, type: sv.type, x: sv.x, z: sv.z, yaw: sv.yaw, speed: sv.speed, driverSessionId: sv.driverSessionId, model };
+        vehicles.set(id, v);
+      } else {
+        v.x = sv.x;
+        v.z = sv.z;
+        v.yaw = sv.yaw;
+        v.speed = sv.speed;
+        v.driverSessionId = sv.driverSessionId;
+      }
+    });
   }
 
   function syncRemotePlayers(playersMap) {
@@ -280,55 +332,117 @@ export async function createGameClient({
     camYaw += input.yawDelta;
     camPitch = Math.max(0.1, Math.min(1.15, camPitch + input.pitchDelta));
 
-    // Local Rapier movement prediction
+    // Handle enter/exit vehicle trigger
+    if (input.driveToggle) {
+      if (localMode) {
+        if (myDrivingVehicleId) {
+          const v = vehicles.get(myDrivingVehicleId);
+          if (v) {
+            v.driverSessionId = '';
+            v.speed = 0;
+            localPos.x = v.x + Math.cos(v.yaw) * 1.8;
+            localPos.z = v.z - Math.sin(v.yaw) * 1.8;
+            physics.setPosition(localPos.x, 0, localPos.z);
+          }
+          myDrivingVehicleId = '';
+        } else {
+          let bestV = null;
+          let bestD = GAME_CONFIG.VEHICLE_ENTER_RADIUS;
+          for (const v of vehicles.values()) {
+            const d = Math.hypot(v.x - localPos.x, v.z - localPos.z);
+            if (d <= bestD) {
+              bestD = d;
+              bestV = v;
+            }
+          }
+          if (bestV) {
+            bestV.driverSessionId = 'local';
+            myDrivingVehicleId = bestV.id;
+          }
+        }
+      } else {
+        onToggleDrive?.();
+      }
+    }
+
+    // Update vehicle visuals & local-mode driving physics
+    let nearVehicleType = '';
+    for (const v of vehicles.values()) {
+      if (localMode && v.id === myDrivingVehicleId) {
+        stepVehicleSimulation(v, { throttle: input.rawZ, steer: input.rawX }, dt);
+        localPos.x = v.x;
+        localPos.y = 0;
+        localPos.z = v.z;
+        localPos.yaw = v.yaw;
+        physics.setPosition(v.x, 0, v.z);
+      }
+      v.model.group.position.set(v.x, 0, v.z);
+      v.model.group.rotation.y = v.yaw;
+      v.model.updateWheels(v.speed || 0, dt);
+
+      if (!myDrivingVehicleId && !v.driverSessionId) {
+        const d = Math.hypot(v.x - localPos.x, v.z - localPos.z);
+        if (d <= GAME_CONFIG.VEHICLE_ENTER_RADIUS) {
+          nearVehicleType = v.type;
+        }
+      }
+    }
+
     const mag = Math.hypot(input.moveX, input.moveZ);
     const isMoving = mag > 0.08;
     const wantsSprint = input.sprint && isMoving && !input.crouch && localPos.stamina > 1;
     let speed = GAME_CONFIG.WALK_SPEED;
-    if (input.slide && isMoving) speed = GAME_CONFIG.SLIDE_SPEED;
-    else if (input.crouch) speed = GAME_CONFIG.CROUCH_SPEED;
-    else if (wantsSprint) speed = GAME_CONFIG.SPRINT_SPEED;
-
-    if (localMode) {
-      if (wantsSprint) {
-        localPos.stamina = Math.max(0, localPos.stamina - GAME_CONFIG.SPRINT_STAMINA_DRAIN_PER_SEC * dt);
-      } else {
-        localPos.stamina = Math.min(GAME_CONFIG.MAX_STAMINA, localPos.stamina + GAME_CONFIG.STAMINA_REGEN_PER_SEC * dt);
-      }
-    }
-
-    if (input.jump && localPos.grounded && !input.crouch) {
-      localPos.vy = GAME_CONFIG.JUMP_VELOCITY;
-      localPos.grounded = false;
-    }
-    localPos.vy -= GAME_CONFIG.GRAVITY * dt;
-
-    const stepRes = physics.stepCharacter(
-      input.moveX * speed * dt,
-      localPos.vy * dt,
-      input.moveZ * speed * dt
-    );
-    localPos.x = stepRes.x;
-    localPos.y = Math.max(0, stepRes.y);
-    localPos.z = stepRes.z;
-    localPos.grounded = stepRes.grounded;
-    if (localPos.grounded && localPos.vy < 0) localPos.vy = 0;
-
-    if (isMoving) {
-      localPos.yaw = Math.atan2(input.moveX, input.moveZ);
-    }
-
     let animState = 'idle';
-    if (!localPos.grounded) animState = localPos.vy > 0 ? 'jump' : 'fall';
-    else if (input.slide && isMoving) animState = 'slide';
-    else if (input.crouch) animState = isMoving ? 'crouch_walk' : 'crouch';
-    else if (wantsSprint) animState = 'sprint';
-    else if (isMoving) animState = 'run';
+
+    if (!myDrivingVehicleId) {
+      // Local Rapier movement prediction on foot
+      if (input.slide && isMoving) speed = GAME_CONFIG.SLIDE_SPEED;
+      else if (input.crouch) speed = GAME_CONFIG.CROUCH_SPEED;
+      else if (wantsSprint) speed = GAME_CONFIG.SPRINT_SPEED;
+
+      if (localMode) {
+        if (wantsSprint) {
+          localPos.stamina = Math.max(0, localPos.stamina - GAME_CONFIG.SPRINT_STAMINA_DRAIN_PER_SEC * dt);
+        } else {
+          localPos.stamina = Math.min(GAME_CONFIG.MAX_STAMINA, localPos.stamina + GAME_CONFIG.STAMINA_REGEN_PER_SEC * dt);
+        }
+      }
+
+      if (input.jump && localPos.grounded && !input.crouch) {
+        localPos.vy = GAME_CONFIG.JUMP_VELOCITY;
+        localPos.grounded = false;
+      }
+      localPos.vy -= GAME_CONFIG.GRAVITY * dt;
+
+      const stepRes = physics.stepCharacter(
+        input.moveX * speed * dt,
+        localPos.vy * dt,
+        input.moveZ * speed * dt
+      );
+      localPos.x = stepRes.x;
+      localPos.y = Math.max(0, stepRes.y);
+      localPos.z = stepRes.z;
+      localPos.grounded = stepRes.grounded;
+      if (localPos.grounded && localPos.vy < 0) localPos.vy = 0;
+
+      if (isMoving) {
+        localPos.yaw = Math.atan2(input.moveX, input.moveZ);
+      }
+
+      if (!localPos.grounded) animState = localPos.vy > 0 ? 'jump' : 'fall';
+      else if (input.slide && isMoving) animState = 'slide';
+      else if (input.crouch) animState = isMoving ? 'crouch_walk' : 'crouch';
+      else if (wantsSprint) animState = 'sprint';
+      else if (isMoving) animState = 'run';
+    }
 
     if (myModel) {
-      myModel.group.position.set(localPos.x, localPos.y, localPos.z);
-      myModel.group.rotation.y = localPos.yaw;
-      myModel.updateAnimation(animState, dt);
+      myModel.group.visible = !myDrivingVehicleId;
+      if (!myDrivingVehicleId) {
+        myModel.group.position.set(localPos.x, localPos.y, localPos.z);
+        myModel.group.rotation.y = localPos.yaw;
+        myModel.updateAnimation(animState, dt);
+      }
     }
 
     // Send input to Colyseus server at 20 Hz
@@ -339,6 +453,8 @@ export async function createGameClient({
         seq,
         moveX: input.moveX,
         moveZ: input.moveZ,
+        rawX: input.rawX,
+        rawZ: input.rawZ,
         yaw: localPos.yaw,
         jump: input.jump,
         sprint: input.sprint,
@@ -376,6 +492,8 @@ export async function createGameClient({
         timeRemaining: localTimer,
         captureInRange: inRange,
         captureProgress: progress,
+        nearVehicleType,
+        isDriving: Boolean(myDrivingVehicleId),
       });
     } else {
       onHudUpdate?.({
@@ -383,6 +501,8 @@ export async function createGameClient({
         fps: currentFps,
         captureInRange: remoteCaptureInRange,
         captureProgress: remoteCaptureProgress,
+        nearVehicleType,
+        isDriving: Boolean(myDrivingVehicleId),
       });
     }
 
@@ -401,7 +521,13 @@ export async function createGameClient({
       chorSightActor.model.updateAnimation(chorSightActor.animState, dt);
     }
 
-    // Third-person camera with solid building collision raycast
+    // Third-person camera with solid building collision raycast (pulls out while driving)
+    const camDist = myDrivingVehicleId ? 8.2 : 6.0;
+    if (myDrivingVehicleId) {
+      const targetCamYaw = localPos.yaw + Math.PI;
+      const diff = Math.atan2(Math.sin(targetCamYaw - camYaw), Math.cos(targetCamYaw - camYaw));
+      camYaw += diff * Math.min(1, dt * 3.5);
+    }
     const camDist = 6.0;
     const lookX = localPos.x;
     const lookY = localPos.y + 1.35;
@@ -428,6 +554,7 @@ export async function createGameClient({
     setQualityPreset,
     applyServerSelfState,
     syncRemotePlayers,
+    syncVehicles,
     applyChorSight,
   };
 }

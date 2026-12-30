@@ -4,6 +4,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { GAME_CONFIG } from '../../../src/game/config/game-config.js';
 import { LEVEL_DATA } from '../../../src/game/level/bhubaneswar-level.js';
 import { stepPlayerSimulation } from '../simulation/movement.js';
+import { stepVehicleSimulation } from '../simulation/vehicle-physics.js';
 import { validateCapture } from '../simulation/capture.js';
 import { hasLineOfSight } from '../simulation/collision.js';
 import { recordMatchSummary } from '../persistence/mysql.js';
@@ -40,6 +41,28 @@ defineTypes(PlayerState, {
   animState: 'string',
 });
 
+export class VehicleState extends Schema {
+  constructor() {
+    super();
+    this.id = '';
+    this.type = 'car';
+    this.x = 0;
+    this.z = 0;
+    this.yaw = 0;
+    this.speed = 0;
+    this.driverSessionId = '';
+  }
+}
+defineTypes(VehicleState, {
+  id: 'string',
+  type: 'string',
+  x: 'number',
+  z: 'number',
+  yaw: 'number',
+  speed: 'number',
+  driverSessionId: 'string',
+});
+
 export class ChaseRoomState extends Schema {
   constructor() {
     super();
@@ -52,6 +75,7 @@ export class ChaseRoomState extends Schema {
     this.winner = '';
     this.endReason = '';
     this.players = new MapSchema();
+    this.vehicles = new MapSchema();
   }
 }
 defineTypes(ChaseRoomState, {
@@ -64,6 +88,7 @@ defineTypes(ChaseRoomState, {
   winner: 'string',
   endReason: 'string',
   players: { map: PlayerState },
+  vehicles: { map: VehicleState },
 });
 
 export const activeRoomCodes = new Map(); // roomCode -> roomId
@@ -136,6 +161,43 @@ export class ChaseRoom extends Room {
       sim.lastSeq = seq;
       sim.latestInput = input;
     });
+
+    this.onMessage('vehicle:toggle', (client) => {
+      if (this.state.status !== 'active') return;
+      const sim = this.privateSim.get(client.sessionId);
+      if (!sim) return;
+
+      if (sim.drivingVehicleId) {
+        const v = this.state.vehicles.get(sim.drivingVehicleId);
+        if (v) {
+          v.driverSessionId = '';
+          v.speed = 0;
+          sim.x = v.x + Math.cos(v.yaw) * 1.8;
+          sim.z = v.z - Math.sin(v.yaw) * 1.8;
+          sim.y = 0;
+        }
+        sim.drivingVehicleId = '';
+        return;
+      }
+
+      // Find nearest unoccupied vehicle within VEHICLE_ENTER_RADIUS
+      let bestV = null;
+      let bestD = GAME_CONFIG.VEHICLE_ENTER_RADIUS;
+      this.state.vehicles.forEach((v) => {
+        if (v.driverSessionId) return;
+        const d = Math.hypot(v.x - sim.x, v.z - sim.z);
+        if (d <= bestD) {
+          bestD = d;
+          bestV = v;
+        }
+      });
+      if (bestV) {
+        bestV.driverSessionId = client.sessionId;
+        sim.drivingVehicleId = bestV.id;
+        sim.x = bestV.x;
+        sim.z = bestV.z;
+      }
+    });
   }
 
   onJoin(client, options) {
@@ -174,6 +236,14 @@ export class ChaseRoom extends Room {
     this.transferHostIfNeeded(client.sessionId);
 
     const sim = this.privateSim.get(client.sessionId);
+    if (sim?.drivingVehicleId) {
+      const v = this.state.vehicles.get(sim.drivingVehicleId);
+      if (v) {
+        v.driverSessionId = '';
+        v.speed = 0;
+      }
+      sim.drivingVehicleId = '';
+    }
     if (this.state.status === 'active' && sim?.role === 'chor') {
       this.chorDisconnectTimer = this.clock.setTimeout(() => {
         if (this.state.status === 'active' && !p.connected) {
@@ -224,6 +294,19 @@ export class ChaseRoom extends Room {
     this.state.endReason = '';
     this.state.timeRemaining = GAME_CONFIG.MATCH_DURATION_SEC;
     this.privateSim.clear();
+    this.state.vehicles.clear();
+
+    for (const iv of LEVEL_DATA.initialVehicles || []) {
+      const vs = new VehicleState();
+      vs.id = iv.id;
+      vs.type = iv.type;
+      vs.x = iv.x;
+      vs.z = iv.z;
+      vs.yaw = iv.yaw;
+      vs.speed = 0;
+      vs.driverSessionId = '';
+      this.state.vehicles.set(iv.id, vs);
+    }
 
     const sids = [...this.state.players.keys()];
     const chorIdx =
@@ -259,6 +342,7 @@ export class ChaseRoom extends Room {
         slideCooldownUntil: 0,
         captureCooldownUntil: 0,
         captureHoldStartAt: 0,
+        drivingVehicleId: '',
         animState: 'idle',
         lastSeq: 0,
         latestInput: {},
@@ -305,7 +389,23 @@ export class ChaseRoom extends Room {
 
     let chorSim = null;
     for (const sim of this.privateSim.values()) {
-      stepPlayerSimulation(sim, sim.latestInput, dtSec, now);
+      if (sim.drivingVehicleId) {
+        const v = this.state.vehicles.get(sim.drivingVehicleId);
+        if (v) {
+          stepVehicleSimulation(
+            v,
+            { throttle: sim.latestInput?.rawZ || 0, steer: sim.latestInput?.rawX || 0 },
+            dtSec
+          );
+          sim.x = v.x;
+          sim.y = 0;
+          sim.z = v.z;
+          sim.yaw = v.yaw;
+          sim.animState = 'drive';
+        }
+      } else {
+        stepPlayerSimulation(sim, sim.latestInput, dtSec, now);
+      }
       if (sim.role === 'chor') {
         chorSim = sim;
       } else {
@@ -333,6 +433,7 @@ export class ChaseRoom extends Room {
         stamina: sim.stamina,
         grounded: sim.grounded,
         animState: sim.animState,
+        drivingVehicleId: sim.drivingVehicleId || '',
         seq: sim.lastSeq,
       });
 

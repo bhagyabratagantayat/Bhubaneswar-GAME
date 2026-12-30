@@ -159,6 +159,7 @@ const inputController = createInputController({
     crouch: document.getElementById('btn-crouch'),
     slide: document.getElementById('btn-slide'),
     capture: document.getElementById('btn-capture'),
+    drive: document.getElementById('btn-drive'),
   },
 });
 
@@ -176,11 +177,24 @@ async function ensureGameClient() {
     onSendInput(input) {
       currentRoom?.send('player:input', input);
     },
+    onToggleDrive() {
+      currentRoom?.send('vehicle:toggle');
+    },
     onHudUpdate(info) {
       document.getElementById('stamina-fill').style.width = `${Math.round(info.stamina)}%`;
       document.getElementById('hud-fps').textContent = `${info.fps} FPS`;
       if (info.timeRemaining !== undefined) {
         document.getElementById('hud-timer').textContent = formatTimer(info.timeRemaining);
+      }
+      const driveBtn = document.getElementById('btn-drive');
+      if (info.isDriving) {
+        driveBtn.classList.remove('hidden');
+        driveBtn.textContent = 'EXIT VEHICLE';
+      } else if (info.nearVehicleType) {
+        driveBtn.classList.remove('hidden');
+        driveBtn.textContent = info.nearVehicleType === 'auto' ? 'DRIVE AUTO' : 'DRIVE CAR';
+      } else {
+        driveBtn.classList.add('hidden');
       }
       const capWrap = document.getElementById('capture-wrap');
       const capBtn = document.getElementById('btn-capture');
@@ -294,6 +308,7 @@ function attachRoomListeners(room) {
     } else if (state.status === 'active') {
       document.getElementById('hud-timer').textContent = formatTimer(state.timeRemaining);
       gameClient?.syncRemotePlayers(state.players);
+      gameClient?.syncVehicles(state.vehicles);
     } else if (state.status === 'completed' || state.status === 'cancelled') {
       gameClient?.stop();
       clearReconnectionToken();

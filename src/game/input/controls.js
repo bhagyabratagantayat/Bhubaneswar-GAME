@@ -17,6 +17,7 @@ export function createInputController({
     crouch: false,
     slide: false,
     capture: false,
+    driveToggle: false,
   };
 
   // Keyboard state
@@ -27,6 +28,7 @@ export function createInputController({
     if (e.code === 'KeyX' || e.code === 'ControlLeft') state.slide = true;
     if (e.code === 'KeyE') state.capture = true;
     if (e.code === 'KeyC') state.crouch = !state.crouch;
+    if (e.code === 'KeyF' && !e.repeat) state.driveToggle = true;
   });
   window.addEventListener('keyup', (e) => {
     keys.delete(e.code);
@@ -122,6 +124,10 @@ export function createInputController({
   buttons.capture?.addEventListener('pointerup', releaseCapture);
   buttons.capture?.addEventListener('pointercancel', releaseCapture);
   buttons.capture?.addEventListener('pointerleave', releaseCapture);
+  buttons.drive?.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    state.driveToggle = true;
+  });
 
   function sample(cameraYaw) {
     let kx = 0;
@@ -148,6 +154,8 @@ export function createInputController({
     const snapshot = {
       moveX: Number(worldX.toFixed(3)),
       moveZ: Number(worldZ.toFixed(3)),
+      rawX: Number(nx.toFixed(3)),
+      rawZ: Number(nz.toFixed(3)),
       yawDelta: state.yawDelta,
       pitchDelta: state.pitchDelta,
       jump: state.jump,
@@ -155,6 +163,7 @@ export function createInputController({
       crouch: state.crouch,
       slide: state.slide,
       capture: state.capture || keys.has('KeyE'),
+      driveToggle: state.driveToggle,
     };
 
     // Consume one-shot triggers (capture is held, so do not clear it here)
@@ -162,6 +171,7 @@ export function createInputController({
     state.pitchDelta = 0;
     state.jump = false;
     state.slide = false;
+    state.driveToggle = false;
 
     return snapshot;
   }
