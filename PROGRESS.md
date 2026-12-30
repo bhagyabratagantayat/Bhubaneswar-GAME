@@ -1,13 +1,12 @@
 # CHOR DHARA — Progress Log
 
 ## Done
-- **[V3 M0 — Audit]** Audited V2 vs V3 split in `docs/V3_M0_AUDIT.md`.
-- **[V3 Real OSM Bhubaneswar Geography]** Fetched `105` real OpenStreetMap buildings, `73` roads, and `30` landmarks around Raj Mahal / Unit 2 (`scripts/fetch-osm-city.mjs` -> `src/game/level/bhubaneswar-osm.js`, `src/game/level/bhubaneswar-level.js`) with chunked `120m` streaming (`src/game/engine/world-builder.js`) and `© OpenStreetMap contributors` attribution.
-- **[V3 Sculpted Characters & Camera Collision]** Built multi-jointed human Police & Chor models with smooth joint-lerp animations (`src/game/characters/character-factory.js`), golden-dusk lighting, and analytical raycast camera collision (`src/game/engine/game-client.js`).
-- **[V3 1.4s Hold-to-Capture & Multiplayer]** Implemented server-validated 1.4s Hold-to-Capture (`server/src/rooms/ChaseRoom.js`, `server/src/simulation/capture.js`), Chor coordinate masking, left-handed control option, and verified `17/17` unit tests + `2P/3P/4P` + Hold-to-Capture E2E (`60 FPS` hardware GPU, 0 errors).
-- **[V3 Capacitor Android APK]** Rebuilt `dist/`, synced Capacitor, and compiled `android/app/build/outputs/apk/debug/app-debug.apk`.
-- **[V3 Docs]** Added `ARCHITECTURE.md` and finalized `FINAL_PROJECT_REPORT.md`, `README.md`, `OWNER_TODO.md`, `ASSETS.md`.
+- **[V3 M0–M7 Baseline]** Completed initial V3 3D Bhubaneswar game, Colyseus server, Capacitor Android APK, and docs.
+- **[Baramunda Real-Life Upgrade — Phase 1]** Fetched real OpenStreetMap roads (`93`), buildings (`5`), Bus Stand/parks (`4`), and landmarks (`4`) around Baramunda Bus Stand & Maa Kali Temple Road (`20.2748122, 85.7924945`) into `src/game/level/baramunda-osm.js`.
+- **[Baramunda Daylight World — Phase 2]** Upgraded `src/game/engine/world-builder.js` to bright Odisha daylight sky, sunlit asphalt roads with white lane markings, concrete sidewalks, black iron fences, white/red-striped Maa Kali Temple Shikhara, roadside shops with awnings, Baramunda Bus Stand bays with parked Odisha buses, leafy avenue trees, coconut palms, and twin-arm Y-shaped street lamps.
+- **[Driveable Vehicles — Phase 3 & 4]** Built White Sedan Car & Green/Yellow Auto-Rickshaw (`src/game/vehicles/vehicle-factory.js`), shared driving physics (`server/src/simulation/vehicle-physics.js`), Colyseus `ChaseRoom` vehicle sync (`vehicle:toggle`), and mobile `DRIVE` / `EXIT` + desktop `F` controls.
+- **[Verification & APK — Phase 5 & 6]** Passed `18/18` Vitest unit tests, `2P/3P/4P` online driving + Hold-to-Capture E2E (`57 FPS` hardware GPU, 0 errors), rebuilt `dist/` and `android/app/build/outputs/apk/debug/app-debug.apk`, and pushed all phase-by-phase commits to GitHub `main`.
 
 ## Known Bugs / Limitations
-- Physical Android device APK-to-browser playtest is NOT RUN (requires physical Android hardware; see `OWNER_TODO.md`).
+- Physical Android device playtest is NOT RUN (requires physical Android hardware; see `OWNER_TODO.md`).
 - MySQL 8 `DATABASE_URL` is optional and unset locally (server runs in-memory).
