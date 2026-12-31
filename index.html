@@ -188,7 +188,24 @@
         <div id="stamina-fill" class="stamina-fill"></div>
       </div>
 
-      <canvas id="gta-minimap" class="gta-minimap" width="112" height="112" aria-label="Baramunda Radar"></canvas>
+      <canvas id="gta-minimap" class="gta-minimap" width="112" height="112" aria-label="Open Full Map" title="Open Full Map (M)"></canvas>
+      <button id="btn-toggle-map" class="map-toggle-btn" type="button" aria-label="Open Map">MAP</button>
+
+      <!-- Full-Screen Open/Close Real OpenStreetMap Overlay (Patia -> Baramunda -> Khandagiri) -->
+      <div id="full-map-modal" class="full-map-modal hidden" role="dialog" aria-label="Bhubaneswar Full Map">
+        <div class="full-map-header">
+          <div>
+            <strong>GTA Bhubaneswar — Real OSM Map</strong>
+            <small>Patia Station • Jaydev Vihar • Fire Station • Baramunda • Khandagiri</small>
+          </div>
+          <div class="full-map-actions">
+            <button id="btn-map-zoom-in" class="icon-btn" type="button" aria-label="Zoom In">+</button>
+            <button id="btn-map-zoom-out" class="icon-btn" type="button" aria-label="Zoom Out">−</button>
+            <button id="btn-map-close" class="icon-btn" type="button" aria-label="Close Map">✕</button>
+          </div>
+        </div>
+        <canvas id="full-map-canvas" class="full-map-canvas" width="900" height="600"></canvas>
+      </div>
 
       <div id="camera-drag-zone" class="camera-drag-zone" aria-label="Camera look area"></div>
 

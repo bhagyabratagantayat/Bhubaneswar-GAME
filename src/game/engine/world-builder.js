@@ -14,6 +14,7 @@ import {
 } from './textures.js';
 import { createCharacterModel } from '../characters/character-factory.js';
 import { createChunkManager } from '../world/chunk-manager.js';
+import { getTerrainHeight } from '../world/terrain.js';
 import { buildSplineRoadGeometry } from '../world/spline-roads.js';
 import { buildWaterBodies } from '../world/water-shader.js';
 
@@ -297,10 +298,15 @@ export function buildBhubaneswarWorld(scene) {
     scene.add(railL);
   }
 
-  // Chunked Real OSM Extruded Buildings
+  // Chunked Real OSM Extruded Buildings (57 real buildings around Baramunda <-> Fire Station)
   const chunks = new Map();
-  const matPlaster = new THREE.MeshStandardMaterial({ color: 0xe6d9c6, roughness: 0.8 });
-  const matCream = new THREE.MeshStandardMaterial({ color: 0xd8cab6, roughness: 0.82 });
+  const osmPalette = [
+    new THREE.MeshStandardMaterial({ color: 0xe6d9c6, roughness: 0.78 }),
+    new THREE.MeshStandardMaterial({ color: 0xd8c3a5, roughness: 0.8 }),
+    new THREE.MeshStandardMaterial({ color: 0xcab9a3, roughness: 0.82 }),
+    new THREE.MeshStandardMaterial({ color: 0xbfcdd9, roughness: 0.75 }),
+    new THREE.MeshStandardMaterial({ color: 0xd9bfa8, roughness: 0.82 }),
+  ];
 
   for (const b of LEVEL_DATA.buildings) {
     const key = getChunkKey(b.x, b.z);
@@ -310,6 +316,8 @@ export function buildBhubaneswarWorld(scene) {
       scene.add(grp);
     }
 
+    const baseY = getTerrainHeight(b.x, b.z);
+    const mat = osmPalette[Math.abs(b.osmId) % osmPalette.length];
     let mesh;
     if (b.polygon && b.polygon.length >= 3) {
       const shape = new THREE.Shape();
@@ -318,10 +326,11 @@ export function buildBhubaneswarWorld(scene) {
       shape.closePath();
       const geo = new THREE.ExtrudeGeometry(shape, { depth: b.h, bevelEnabled: false });
       geo.rotateX(-Math.PI / 2);
-      mesh = new THREE.Mesh(geo, b.osmId % 2 === 0 ? matPlaster : matCream);
+      mesh = new THREE.Mesh(geo, mat);
+      mesh.position.y = baseY;
     } else {
-      mesh = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), matPlaster);
-      mesh.position.set(b.x, b.h / 2, b.z);
+      mesh = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), mat);
+      mesh.position.set(b.x, baseY + b.h / 2, b.z);
     }
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -662,7 +671,7 @@ export function buildBhubaneswarWorld(scene) {
     const pcz = Math.floor(pz / CHUNK_SIZE);
     for (const [key, grp] of chunks.entries()) {
       const [cx, cz] = key.split(',').map(Number);
-      grp.visible = Math.abs(cx - pcx) <= 2 && Math.abs(cz - pcz) <= 2;
+      grp.visible = Math.abs(cx - pcx) <= 5 && Math.abs(cz - pcz) <= 5;
     }
     chunkManager.update(px, pz, timeSec, 1);
     waterSystem.update(timeSec);

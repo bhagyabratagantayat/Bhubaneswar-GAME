@@ -3,7 +3,7 @@
 import { writeFileSync } from 'node:fs';
 
 const BBOX = '20.2520,85.7740,20.3600,85.8260'; // Patia Station -> Jaydev Vihar -> Fire Station -> Baramunda ISBT -> Khandagiri
-const BARAMUNDA_BBOX = '20.2725,85.7895,20.2775,85.7960';
+const BARAMUNDA_BBOX = '20.2690,85.7870,20.2825,85.8010'; // Rich 3D buildings covering Baramunda ISBT <-> NH-16 <-> Fire Station
 const ORIGIN = { lat: 20.2748122, lng: 85.7924945 }; // Baramunda Street View reference coordinate
 const METERS_PER_DEG_LAT = 111320;
 const METERS_PER_DEG_LNG = Math.cos((ORIGIN.lat * Math.PI) / 180) * 111320;

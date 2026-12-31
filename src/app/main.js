@@ -230,6 +230,12 @@ async function ensureGameClient() {
         }
       }
 
+      if (info.playerPos) {
+        lastKnownPlayer = info.playerPos;
+        if (fullMapModal && !fullMapModal.classList.contains('hidden')) {
+          drawFullOsmMap();
+        }
+      }
       const mm = document.getElementById('gta-minimap');
       if (mm && info.playerPos) {
         const ctx = mm.getContext('2d');
@@ -772,3 +778,127 @@ if (splashEl) {
   splashEl.addEventListener('click', hideSplash);
   setTimeout(hideSplash, 2600);
 }
+
+// Full-Screen Real OpenStreetMap Overlay (Open / Close with MAP button, click minimap, or M / Esc)
+const fullMapModal = document.getElementById('full-map-modal');
+const fullMapCanvas = document.getElementById('full-map-canvas');
+let mapZoom = 0.22;
+let lastKnownPlayer = { x: 0, z: 0, yaw: Math.PI / 2 };
+
+function drawFullOsmMap() {
+  if (!fullMapCanvas || fullMapModal?.classList.contains('hidden')) return;
+  const rect = fullMapCanvas.getBoundingClientRect();
+  if (rect.width > 10 && rect.height > 10) {
+    fullMapCanvas.width = Math.round(rect.width);
+    fullMapCanvas.height = Math.round(rect.height);
+  }
+  const w = fullMapCanvas.width;
+  const h = fullMapCanvas.height;
+  const ctx = fullMapCanvas.getContext('2d');
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, w, h);
+
+  const cx = w / 2;
+  const cy = h / 2;
+  const toX = (wx) => cx + (wx - lastKnownPlayer.x) * mapZoom;
+  const toZ = (wz) => cy + (wz - lastKnownPlayer.z) * mapZoom;
+
+  // Real OSM Water Bodies
+  ctx.fillStyle = '#1e4b7a';
+  for (const wt of LEVEL_DATA.waters || []) {
+    if (!wt.polygon || wt.polygon.length < 3) continue;
+    ctx.beginPath();
+    ctx.moveTo(toX(wt.polygon[0].x), toZ(wt.polygon[0].z));
+    for (let i = 1; i < wt.polygon.length; i++) ctx.lineTo(toX(wt.polygon[i].x), toZ(wt.polygon[i].z));
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Real OSM Parks & Bus Station
+  for (const pk of LEVEL_DATA.parks || []) {
+    if (!pk.polygon || pk.polygon.length < 3) continue;
+    ctx.fillStyle = pk.kind === 'bus_station' ? '#334155' : '#1f4d2e';
+    ctx.beginPath();
+    ctx.moveTo(toX(pk.polygon[0].x), toZ(pk.polygon[0].z));
+    for (let i = 1; i < pk.polygon.length; i++) ctx.lineTo(toX(pk.polygon[i].x), toZ(pk.polygon[i].z));
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Real OSM Buildings (57 buildings around Baramunda <-> Fire Station)
+  ctx.fillStyle = '#64748b';
+  for (const b of LEVEL_DATA.buildings || []) {
+    ctx.fillRect(toX(b.x - b.w / 2), toZ(b.z - b.d / 2), Math.max(2, b.w * mapZoom), Math.max(2, b.d * mapZoom));
+  }
+
+  // Real OSM NH-16 Highway & Arterial Roads (146 roads: Patia <-> Baramunda <-> Khandagiri)
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = Math.max(2, 10 * mapZoom);
+  ctx.beginPath();
+  for (const road of LEVEL_DATA.roads || []) {
+    if (!road.points || road.points.length < 2) continue;
+    ctx.moveTo(toX(road.points[0].x), toZ(road.points[0].z));
+    for (let i = 1; i < road.points.length; i++) ctx.lineTo(toX(road.points[i].x), toZ(road.points[i].z));
+  }
+  ctx.stroke();
+
+  // Key Bhubaneswar Landmark Labels
+  const labels = [
+    { name: 'Baramunda ISBT', x: 30, z: 0 },
+    { name: 'Maa Kali Temple', x: 3, z: -28 },
+    { name: 'Fire Station Sq.', x: 626, z: -745 },
+    { name: 'Khandagiri Sq.', x: -1388, z: 1992 },
+    { name: 'Patia Station', x: 2746, z: -8895 },
+  ];
+  ctx.font = 'bold 12px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  for (const lb of labels) {
+    const lx = toX(lb.x);
+    const lz = toZ(lb.z);
+    if (lx < -80 || lx > w + 80 || lz < -40 || lz > h + 40) continue;
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath();
+    ctx.arc(lx, lz, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillText(lb.name, lx, lz - 8);
+  }
+
+  // Player GPS Marker
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(-lastKnownPlayer.yaw);
+  ctx.fillStyle = '#38bdf8';
+  ctx.beginPath();
+  ctx.moveTo(0, -10);
+  ctx.lineTo(7, 8);
+  ctx.lineTo(0, 4);
+  ctx.lineTo(-7, 8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function toggleFullMap(force) {
+  if (!fullMapModal) return;
+  const open = typeof force === 'boolean' ? force : fullMapModal.classList.contains('hidden');
+  fullMapModal.classList.toggle('hidden', !open);
+  if (open) drawFullOsmMap();
+}
+
+document.getElementById('btn-toggle-map')?.addEventListener('click', () => toggleFullMap());
+document.getElementById('gta-minimap')?.addEventListener('click', () => toggleFullMap());
+document.getElementById('btn-map-close')?.addEventListener('click', () => toggleFullMap(false));
+document.getElementById('btn-map-zoom-in')?.addEventListener('click', () => {
+  mapZoom = Math.min(2.2, mapZoom * 1.45);
+  drawFullOsmMap();
+});
+document.getElementById('btn-map-zoom-out')?.addEventListener('click', () => {
+  mapZoom = Math.max(0.035, mapZoom / 1.45);
+  drawFullOsmMap();
+});
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyM' && !e.repeat) toggleFullMap();
+  if (e.code === 'Escape' && fullMapModal && !fullMapModal.classList.contains('hidden')) toggleFullMap(false);
+});
+window.addEventListener('resize', drawFullOsmMap);
