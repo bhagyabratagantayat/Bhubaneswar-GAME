@@ -760,3 +760,15 @@ function onHudPrefChange() {
 scaleInput?.addEventListener('input', onHudPrefChange);
 opacityInput?.addEventListener('input', onHudPrefChange);
 offsetInput?.addEventListener('input', onHudPrefChange);
+
+// 2.5s 3D Animated Splash Screen auto-dismiss (tap to skip)
+const splashEl = document.getElementById('splash-screen');
+if (splashEl) {
+  const hideSplash = () => {
+    if (splashEl.classList.contains('splash-hide')) return;
+    splashEl.classList.add('splash-hide');
+    setTimeout(() => splashEl.remove(), 480);
+  };
+  splashEl.addEventListener('click', hideSplash);
+  setTimeout(hideSplash, 2600);
+}

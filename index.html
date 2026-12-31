@@ -3,11 +3,24 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>CHOR DHARA V3 — 3D Bhubaneswar Chase</title>
+  <title>GTA Bhubaneswar — 3D Open World Chase</title>
   <link rel="icon" href="data:," />
   <link rel="stylesheet" href="/src/ui/styles/v3.css" />
 </head>
 <body>
+  <!-- 2.5s 3D Animated Splash Screen -->
+  <div id="splash-screen" class="splash-screen" aria-label="Loading GTA Bhubaneswar">
+    <div class="splash-stage">
+      <div class="splash-ring"></div>
+      <div class="splash-title-3d">
+        <span class="splash-gta">GTA</span>
+        <span class="splash-city">Bhubaneswar</span>
+      </div>
+      <p class="splash-sub">Patia • Baramunda • Khandagiri</p>
+      <div class="splash-bar"><div class="splash-bar-fill"></div></div>
+    </div>
+  </div>
+
   <div id="app">
     <!-- 1. HOME SCREEN -->
     <section id="screen-home" class="screen active">
@@ -20,9 +33,9 @@
         </div>
 
         <div class="hero-brand">
-          <h1 class="display-title">CHOR DHARA</h1>
-          <p class="subtitle">Bhubaneswar 3D City Chase</p>
-          <p class="tagline">Real-time third-person chase. 1 Chor vs Police. 5 minutes.</p>
+          <h1 class="display-title">GTA Bhubaneswar</h1>
+          <p class="subtitle">3D Open-World City Chase</p>
+          <p class="tagline">Patia Station • Baramunda ISBT • Khandagiri</p>
         </div>
 
         <div id="home-skyline" class="skyline-wrap" aria-hidden="true"></div>
@@ -41,7 +54,7 @@
         </div>
 
         <div id="home-error" class="alert-error hidden"></div>
-        <p class="disclaimer">Real Bhubaneswar map data &copy; OpenStreetMap contributors (Raj Mahal / Unit 2).</p>
+        <p class="disclaimer">Real Bhubaneswar map data &copy; OpenStreetMap contributors (Patia — Baramunda — Khandagiri).</p>
       </div>
     </section>
 
@@ -356,7 +369,7 @@
         </div>
 
         <p class="disclaimer">
-          CHOR DHARA V3 • Three.js + Rapier 3D + Colyseus • Personal Project Build.
+          GTA Bhubaneswar • Three.js + Rapier 3D + Colyseus • Personal Project Build.
         </p>
       </div>
     </section>

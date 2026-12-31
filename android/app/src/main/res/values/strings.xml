@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">CHOR DHARA</string>
-    <string name="title_activity_main">CHOR DHARA</string>
+    <string name="app_name">GTA Bhubaneswar</string>
+    <string name="title_activity_main">GTA Bhubaneswar</string>
     <string name="package_name">com.chordhara.game</string>
     <string name="custom_url_scheme">com.chordhara.game</string>
 </resources>
