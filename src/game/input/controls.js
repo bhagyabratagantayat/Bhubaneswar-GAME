@@ -199,6 +199,10 @@ export function createInputController({
     const nx = mag > 1 ? rawX / mag : rawX;
     const nz = mag > 1 ? rawZ / mag : rawZ;
 
+    // Independent clamped axes for vehicle throttle/steer so turning while accelerating stays full speed
+    const driveX = Math.max(-1, Math.min(1, rawX));
+    const driveZ = Math.max(-1, Math.min(1, rawZ));
+
     // Camera-relative world movement
     const sin = Math.sin(cameraYaw);
     const cos = Math.cos(cameraYaw);
@@ -210,8 +214,8 @@ export function createInputController({
     const snapshot = {
       moveX: Number(worldX.toFixed(3)),
       moveZ: Number(worldZ.toFixed(3)),
-      rawX: Number(nx.toFixed(3)),
-      rawZ: Number(nz.toFixed(3)),
+      rawX: Number(driveX.toFixed(3)),
+      rawZ: Number(driveZ.toFixed(3)),
       yawDelta: state.yawDelta,
       pitchDelta: state.pitchDelta,
       jump: state.jump,

@@ -60,6 +60,31 @@ describe('V3 Real OSM Baramunda Simulation & Rules', () => {
     expect(auto.speed).toBeGreaterThan(5);
   });
 
+  it('passes smoothly beside an AMA bus, slides on side-scrape, and slows on head-on impact', () => {
+    const bus = { id: 'ama_bus_1', type: 'ama_bus', x: 26, z: 2.4, yaw: Math.PI / 2, speed: 0 };
+
+    // 1. Passing right beside the bus in the adjacent lane (visible gap: 2.4 - 1.24 = 1.16 vs -0.3 + 0.72 = 0.42)
+    const passingAuto = { id: 'auto_pass', type: 'auto_black', x: 32, z: -0.3, yaw: -Math.PI / 2, speed: 12 };
+    for (let i = 0; i < 20; i++) {
+      stepVehicleSimulation(passingAuto, { throttle: -1, steer: 0 }, 1 / 60, [bus]);
+    }
+    expect(passingAuto.speed).toBeGreaterThan(12);
+    expect(passingAuto.x).toBeLessThan(28);
+    expect(passingAuto.z).toBeCloseTo(-0.3, 3);
+
+    // 2. Brushing directly against the side of the bus: pushed flush outside without collapsing speed
+    const scrapingAuto = { id: 'auto_scrape', type: 'auto_black', x: 26, z: 0.65, yaw: -Math.PI / 2, speed: 10 };
+    stepVehicleSimulation(scrapingAuto, { throttle: -1, steer: 0 }, 1 / 60, [bus]);
+    expect(scrapingAuto.z).toBeLessThanOrEqual(2.4 - 1.24 - 0.72 + 0.01);
+    expect(scrapingAuto.speed).toBeGreaterThan(9);
+
+    // 3. Head-on collision into the rear of the bus: slows down firmly and does not clip inside
+    const crashingAuto = { id: 'auto_crash', type: 'auto_black', x: 31.6, z: 2.4, yaw: -Math.PI / 2, speed: 12 };
+    stepVehicleSimulation(crashingAuto, { throttle: -1, steer: 0 }, 1 / 60, [bus]);
+    expect(crashingAuto.x).toBeGreaterThanOrEqual(26 + 4.32 + 1.25 - 0.01);
+    expect(crashingAuto.speed).toBeLessThan(5);
+  });
+
   it('moves, sprints (draining stamina), jumps, crouches, and slides', () => {
     const sp = LEVEL_DATA.spawns.chor;
     const p = makeSimPlayer('chor', sp.x, 0, sp.z);
