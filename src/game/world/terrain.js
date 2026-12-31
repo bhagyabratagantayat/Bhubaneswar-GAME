@@ -43,9 +43,10 @@ export function getTerrainHeight(x, z) {
 /**
  * Custom GLSL Splat-Mapping terrain material blending:
  * - Lush green grass (flat low ground)
- * - Odisha laterite soil (mid elevation / trails)
+ * - Odisha laterite soil / mud (mid elevation / trails)
  * - Slate rock cliffs (steep slopes vNormalY < 0.86 or high elevation)
  * - High pale hilltop / mineral cap
+ * - Subtle wet rain darkening + specular sheen when rain is enabled
  */
 export function createSplatTerrainMaterial() {
   return new THREE.ShaderMaterial({
@@ -54,6 +55,7 @@ export function createSplatTerrainMaterial() {
       uSunColor: { value: new THREE.Color(0xffd2a6) },
       uFogColor: { value: new THREE.Color(0xe6be9e) },
       uFogDensity: { value: 0.00085 },
+      uWetness: { value: 0.0 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vWorldPos;
@@ -73,6 +75,7 @@ export function createSplatTerrainMaterial() {
       uniform vec3 uSunColor;
       uniform vec3 uFogColor;
       uniform float uFogDensity;
+      uniform float uWetness;
       varying vec3 vWorldPos;
       varying vec3 vNormalW;
       varying float vFogDepth;
@@ -96,13 +99,13 @@ export function createSplatTerrainMaterial() {
         float slope = 1.0 - clamp(vNormalW.y, 0.0, 1.0);
         float n1 = noise(vWorldPos.xz * 0.045);
         float n2 = noise(vWorldPos.xz * 0.22);
+        float n3 = noise(vWorldPos.xz * 0.95);
 
-        vec3 grassCol = mix(vec3(0.20, 0.42, 0.16), vec3(0.32, 0.54, 0.20), n1 * 0.7 + n2 * 0.3);
-        vec3 lateriteCol = mix(vec3(0.56, 0.34, 0.22), vec3(0.68, 0.46, 0.31), n2);
-        vec3 rockCol = mix(vec3(0.34, 0.33, 0.31), vec3(0.50, 0.47, 0.43), n1);
+        vec3 grassCol = mix(vec3(0.18, 0.39, 0.14), vec3(0.32, 0.54, 0.20), n1 * 0.55 + n2 * 0.3 + n3 * 0.15);
+        vec3 lateriteCol = mix(vec3(0.52, 0.30, 0.19), vec3(0.68, 0.45, 0.29), n2 * 0.65 + n3 * 0.35);
+        vec3 rockCol = mix(vec3(0.31, 0.30, 0.28), vec3(0.52, 0.48, 0.43), n1 * 0.6 + n3 * 0.4);
         vec3 capCol = vec3(0.76, 0.74, 0.70);
 
-        // Splat blend weights
         float soilMask = smoothstep(0.32, 0.72, n1) * 0.58 + smoothstep(0.08, 0.22, slope) * 0.4;
         vec3 base = mix(grassCol, lateriteCol, clamp(soilMask, 0.0, 0.85));
 
@@ -112,12 +115,28 @@ export function createSplatTerrainMaterial() {
         float capMask = smoothstep(42.0, 66.0, h);
         base = mix(base, capCol, capMask * 0.65);
 
-        // Warm directional + hemisphere lighting
-        float diff = max(dot(normalize(vNormalW), normalize(uSunDir)), 0.0);
-        float hemi = 0.45 + 0.55 * clamp(vNormalW.y, 0.0, 1.0);
+        // Crevice / slope AO approximation
+        float ao = mix(0.72, 1.0, clamp(vNormalW.y, 0.0, 1.0)) * (0.9 + n3 * 0.14);
+        base *= ao;
+
+        // Rain wetness darkening
+        base *= mix(1.0, 0.72, uWetness);
+
+        // Warm directional + hemisphere lighting + subtle wet specular
+        vec3 n = normalize(vNormalW + vec3((n3 - 0.5) * 0.12, 0.0, (n2 - 0.5) * 0.12));
+        vec3 lDir = normalize(uSunDir);
+        float diff = max(dot(n, lDir), 0.0);
+        float hemi = 0.45 + 0.55 * clamp(n.y, 0.0, 1.0);
         vec3 lit = base * (hemi * 0.62 + uSunColor * diff * 0.88);
 
-        // Exponential distance fog matching atmospheric sunset sky
+        if (uWetness > 0.05) {
+          vec3 vDir = normalize(cameraPosition - vWorldPos);
+          vec3 hVec = normalize(lDir + vDir);
+          float spec = pow(max(dot(n, hVec), 0.0), 28.0);
+          lit += uSunColor * spec * uWetness * 0.22;
+        }
+
+        // Exponential distance fog matching atmospheric sky
         float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
         vec3 col = mix(lit, uFogColor, clamp(fogFactor, 0.0, 1.0));
         gl_FragColor = vec4(col, 1.0);
@@ -129,7 +148,7 @@ export function createSplatTerrainMaterial() {
 /**
  * Builds a single terrain chunk geometry centered at (cx, cz).
  */
-export function buildTerrainChunkGeometry(cx, cz, size = 250, segments = 20) {
+export function buildTerrainChunkGeometry(cx, cz, size = 250, segments = 24) {
   const geo = new THREE.PlaneGeometry(size, size, segments, segments);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;

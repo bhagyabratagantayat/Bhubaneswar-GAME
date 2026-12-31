@@ -5,6 +5,7 @@ import { LEVEL_DATA } from '../game/level/bhubaneswar-level.js';
 import { createInputController } from '../game/input/controls.js';
 import { createV3Room, joinV3Room, connectSeat, reconnectRoom } from '../network/colyseus-client.js';
 import { createPlatformAdapter } from './platform.js';
+import { loadGraphicsSettings, saveGraphicsSettings } from '../game/graphics/quality-manager.js';
 
 const screens = {
   home: document.getElementById('screen-home'),
@@ -100,13 +101,16 @@ document.getElementById('btn-toggle-sound').addEventListener('click', (e) => {
   soundEnabled = !soundEnabled;
   e.target.textContent = soundEnabled ? '🔊' : '🔇';
   document.getElementById('set-sound').checked = soundEnabled;
+  gameClient?.setSoundEnabled?.(soundEnabled);
 });
 document.getElementById('set-sound').addEventListener('change', (e) => {
   soundEnabled = e.target.checked;
   document.getElementById('btn-toggle-sound').textContent = soundEnabled ? '🔊' : '🔇';
+  gameClient?.setSoundEnabled?.(soundEnabled);
 });
 document.getElementById('set-quality').addEventListener('change', (e) => {
   gameClient?.setQualityPreset(e.target.value);
+  syncGfxPanelUI(gameClient?.getGraphicsSettings?.() || { ...pendingGfx, quality: e.target.value });
 });
 document.getElementById('set-left-handed').addEventListener('change', (e) => {
   document.getElementById('screen-game').classList.toggle('left-handed', e.target.checked);
@@ -318,7 +322,9 @@ async function ensureGameClient() {
       });
     },
   });
-  gameClient.setQualityPreset(document.getElementById('set-quality').value);
+  gameClient.setSoundEnabled?.(soundEnabled);
+  gameClient.setGraphicsSettings?.(pendingGfx);
+  syncGfxPanelUI(gameClient.getGraphicsSettings?.() || pendingGfx);
   return gameClient;
 }
 
@@ -899,6 +905,64 @@ document.getElementById('btn-map-zoom-out')?.addEventListener('click', () => {
 });
 window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyM' && !e.repeat) toggleFullMap();
-  if (e.code === 'Escape' && fullMapModal && !fullMapModal.classList.contains('hidden')) toggleFullMap(false);
+  if (e.code === 'KeyG' && !e.repeat && currentScreen === 'game') {
+    gfxPanel?.classList.toggle('hidden');
+  }
+  if (e.code === 'Escape') {
+    if (fullMapModal && !fullMapModal.classList.contains('hidden')) toggleFullMap(false);
+    if (gfxPanel && !gfxPanel.classList.contains('hidden')) gfxPanel.classList.add('hidden');
+  }
 });
 window.addEventListener('resize', drawFullOsmMap);
+
+// Compact Floating Graphics Settings Panel (Photoreal / Quality / Time of Day / Rain)
+const gfxPanel = document.getElementById('gfx-panel');
+const gfxPhotorealBtn = document.getElementById('gfx-photoreal');
+const gfxRainBtn = document.getElementById('gfx-rain');
+const gfxQualityBtns = Array.from(document.querySelectorAll('#gfx-quality-seg button'));
+const gfxTodBtns = Array.from(document.querySelectorAll('#gfx-tod-seg button'));
+let pendingGfx = loadGraphicsSettings();
+
+function syncGfxPanelUI(state) {
+  if (!state) return;
+  pendingGfx = { ...pendingGfx, ...state };
+  if (gfxPhotorealBtn) {
+    gfxPhotorealBtn.classList.toggle('active', Boolean(state.photoreal));
+    gfxPhotorealBtn.textContent = state.photoreal ? 'ON' : 'OFF';
+  }
+  if (gfxRainBtn) {
+    gfxRainBtn.classList.toggle('active', Boolean(state.rain));
+    gfxRainBtn.textContent = state.rain ? 'ON' : 'OFF';
+  }
+  for (const b of gfxQualityBtns) b.classList.toggle('active', b.dataset.q === state.quality);
+  for (const b of gfxTodBtns) b.classList.toggle('active', b.dataset.tod === state.timeOfDay);
+  const sel = document.getElementById('set-quality');
+  if (sel && state.quality) sel.value = state.quality;
+}
+
+function applyGfxPatch(patch) {
+  pendingGfx = { ...pendingGfx, ...patch };
+  saveGraphicsSettings(pendingGfx);
+  const next = gameClient?.setGraphicsSettings?.(patch) || pendingGfx;
+  syncGfxPanelUI(next);
+}
+
+syncGfxPanelUI(pendingGfx);
+document.getElementById('btn-gfx-toggle')?.addEventListener('click', () => {
+  gfxPanel?.classList.toggle('hidden');
+});
+document.getElementById('btn-gfx-close')?.addEventListener('click', () => {
+  gfxPanel?.classList.add('hidden');
+});
+gfxPhotorealBtn?.addEventListener('click', () => {
+  applyGfxPatch({ photoreal: !pendingGfx.photoreal });
+});
+gfxRainBtn?.addEventListener('click', () => {
+  applyGfxPatch({ rain: !pendingGfx.rain });
+});
+for (const b of gfxQualityBtns) {
+  b.addEventListener('click', () => applyGfxPatch({ quality: b.dataset.q }));
+}
+for (const b of gfxTodBtns) {
+  b.addEventListener('click', () => applyGfxPatch({ timeOfDay: b.dataset.tod }));
+}

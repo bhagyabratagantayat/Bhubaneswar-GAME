@@ -8,6 +8,11 @@ import { createVehicleModel } from '../vehicles/vehicle-factory.js';
 import { createRapierWorld } from '../physics/rapier-world.js';
 import { LEVEL_DATA } from '../level/bhubaneswar-level.js';
 import { stepVehicleSimulation } from '../../../server/src/simulation/vehicle-physics.js';
+import { getQualityTier, loadGraphicsSettings, saveGraphicsSettings } from '../graphics/quality-manager.js';
+import { createEnvironmentEffects } from '../graphics/environment-effects.js';
+import { createPostProcessingPipeline } from '../graphics/post-processing.js';
+import { createCameraFeel } from '../graphics/camera-feel.js';
+import { createSpatialAudio } from '../graphics/spatial-audio.js';
 
 /**
  * Real-time Three.js + Rapier 3D game client for CHOR DHARA V3.
@@ -36,30 +41,33 @@ export async function createGameClient({
   renderer.setSize(canvasContainer.clientWidth, canvasContainer.clientHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.18;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   canvasContainer.innerHTML = '';
   canvasContainer.appendChild(renderer.domElement);
 
-  // Atmospheric Scattering Golden-Hour Sunset Sky + Volumetric FBM Clouds + PMREM reflections
-  const atmosphere = createAtmosphere(scene, renderer, 'sunset');
+  const gfxSettings = loadGraphicsSettings();
 
-  // Warm Bhubaneswar sunset sunlight with crisp soft shadows
-  const hemi = new THREE.HemisphereLight(0xffd2a6, 0x6d4c41, 0.92);
+  // Atmospheric Scattering Sky (Day / Sunset / Night) + Volumetric FBM Clouds + PMREM reflections
+  const atmosphere = createAtmosphere(scene, renderer, gfxSettings.timeOfDay);
+
+  // Warm Bhubaneswar sunlight with tight player-following soft shadow frustum
+  const hemi = new THREE.HemisphereLight(atmosphere.current.hemiSky, atmosphere.current.hemiGround, atmosphere.current.hemiIntensity);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xffc994, 2.25);
-  sun.position.set(28, 22, 22);
+  const sun = new THREE.DirectionalLight(atmosphere.current.sunColor, atmosphere.current.sunIntensity);
+  sun.position.copy(atmosphere.current.sunDir).multiplyScalar(42);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.camera.near = 2;
-  sun.shadow.camera.far = 140;
-  sun.shadow.camera.left = -36;
-  sun.shadow.camera.right = 36;
-  sun.shadow.camera.top = 36;
-  sun.shadow.camera.bottom = -36;
+  sun.shadow.camera.far = 120;
+  sun.shadow.camera.left = -28;
+  sun.shadow.camera.right = 28;
+  sun.shadow.camera.top = 28;
+  sun.shadow.camera.bottom = -28;
   sun.shadow.bias = -0.0005;
+  sun.shadow.normalBias = 0.02;
   scene.add(sun);
   scene.add(sun.target);
 
@@ -108,6 +116,16 @@ export async function createGameClient({
   }
 
   const worldVisuals = buildBhubaneswarWorld(scene);
+  const environmentEffects = createEnvironmentEffects(scene);
+  const cameraFeel = createCameraFeel(camera);
+  const spatialAudio = createSpatialAudio(scene);
+  const postPipeline = createPostProcessingPipeline(
+    renderer,
+    scene,
+    camera,
+    canvasContainer.clientWidth,
+    Math.max(1, canvasContainer.clientHeight)
+  );
   worldVisuals.setAtmosphere(atmosphere.current);
   const physics = await createRapierWorld();
   let elapsedSec = 0;
@@ -126,6 +144,7 @@ export async function createGameClient({
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h);
+    postPipeline.setSize(w, h);
   }
   window.addEventListener('resize', handleResize);
 
@@ -161,12 +180,76 @@ export async function createGameClient({
   let fpsTimer = performance.now();
   let currentFps = 60;
 
-  function setQualityPreset(presetName) {
-    const preset = GAME_CONFIG.QUALITY_PRESETS[presetName] || GAME_CONFIG.QUALITY_PRESETS.medium;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.pixelRatioCap));
-    worldVisuals.setTreesVisible(preset.trees);
-    worldVisuals.setLampsVisible(preset.lamps);
+  function applyAllGraphics() {
+    const tier = getQualityTier(gfxSettings.quality);
+    const atm = atmosphere.applyPreset(gfxSettings.timeOfDay, gfxSettings.rain);
+
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, tier.pixelRatioCap));
+    renderer.toneMappingExposure = gfxSettings.photoreal ? atm.exposure : 1.05;
+
+    const shadowOn = Boolean(tier.shadows && tier.shadowMapSize > 0);
+    renderer.shadowMap.enabled = shadowOn;
+    sun.castShadow = shadowOn;
+    if (shadowOn && sun.shadow.mapSize.x !== tier.shadowMapSize) {
+      sun.shadow.mapSize.set(tier.shadowMapSize, tier.shadowMapSize);
+      if (sun.shadow.map) {
+        sun.shadow.map.dispose();
+        sun.shadow.map = null;
+      }
+    }
+
+    sun.color.copy(atm.sunColor);
+    sun.intensity = atm.sunIntensity;
+    hemi.color.copy(atm.hemiSky);
+    hemi.groundColor.copy(atm.hemiGround);
+    hemi.intensity = atm.hemiIntensity;
+
+    worldVisuals.setTreesVisible(tier.trees);
+    worldVisuals.setLampsVisible(tier.lamps);
+    worldVisuals.setQuality(tier);
+    worldVisuals.setAtmosphere(atm);
+    worldVisuals.setRain(gfxSettings.rain);
+
+    environmentEffects.setQuality(tier);
+    environmentEffects.setAtmosphere(atm);
+    environmentEffects.setRain(gfxSettings.rain);
+
+    spatialAudio.setRain(gfxSettings.rain);
+
+    postPipeline.setEnabled(gfxSettings.photoreal);
+    postPipeline.setQuality(tier);
+    postPipeline.setAtmosphere(atm);
+
+    for (const v of vehicles.values()) {
+      v.model.setLightsIntensity?.(atm.vehicleLightMult || 1.5);
+    }
   }
+
+  function setQualityPreset(presetName) {
+    gfxSettings.quality = getQualityTier(presetName).id;
+    saveGraphicsSettings(gfxSettings);
+    applyAllGraphics();
+  }
+
+  function setGraphicsSettings(patch = {}) {
+    if (typeof patch.photoreal === 'boolean') gfxSettings.photoreal = patch.photoreal;
+    if (typeof patch.quality === 'string') gfxSettings.quality = getQualityTier(patch.quality).id;
+    if (['day', 'sunset', 'night'].includes(patch.timeOfDay)) gfxSettings.timeOfDay = patch.timeOfDay;
+    if (typeof patch.rain === 'boolean') gfxSettings.rain = patch.rain;
+    saveGraphicsSettings(gfxSettings);
+    applyAllGraphics();
+    return { ...gfxSettings };
+  }
+
+  function getGraphicsSettings() {
+    return { ...gfxSettings };
+  }
+
+  function setSoundEnabled(flag) {
+    spatialAudio.setEnabled(flag);
+  }
+
+  applyAllGraphics();
 
   function startMatch({ role, spawn, sessionId, isLocalBotMode = false }) {
     handleResize();
@@ -198,6 +281,7 @@ export async function createGameClient({
     vehicles.clear();
     for (const iv of LEVEL_DATA.initialVehicles || []) {
       const model = createVehicleModel(iv.type);
+      model.setLightsIntensity?.(atmosphere.current.vehicleLightMult || 1.5);
       model.group.position.set(iv.x, 0, iv.z);
       model.group.rotation.y = iv.yaw;
       scene.add(model.group);
@@ -571,9 +655,26 @@ export async function createGameClient({
     elapsedSec += dt;
     worldVisuals.updateStreaming(localPos.x, localPos.z, dt, elapsedSec);
     atmosphere.update(elapsedSec, localPos.x, localPos.z);
-    sun.position.set(localPos.x + 28, localPos.y + 22, localPos.z + 22);
+    environmentEffects.update(elapsedSec, dt, localPos.x, localPos.y, localPos.z);
+
+    // Tight player-following directional sun light matching sky sun direction
+    const sDir = atmosphere.current.sunDir;
+    sun.position.set(localPos.x + sDir.x * 46, localPos.y + sDir.y * 46, localPos.z + sDir.z * 46);
     sun.target.position.set(localPos.x, localPos.y, localPos.z);
     sun.target.updateMatrixWorld();
+
+    // Spatial surface footsteps (does not alter movement logic)
+    spatialAudio.update({
+      dt,
+      px: localPos.x,
+      py: localPos.y,
+      pz: localPos.z,
+      camYaw,
+      isMoving,
+      isSprinting: wantsSprint,
+      isGrounded: localPos.grounded,
+      isDriving: Boolean(myDrivingVehicleId),
+    });
 
     // Interpolate remote actors
     const lerpAlpha = Math.min(1, dt * 12);
@@ -603,10 +704,23 @@ export async function createGameClient({
     const dirZ = Math.cos(camYaw) * Math.cos(camPitch);
     const safeDist = computeCameraMaxDist(lookX, lookY, lookZ, dirX, dirY, dirZ, camDist);
 
-    camera.position.set(lookX + dirX * safeDist, lookY + dirY * safeDist, lookZ + dirZ * safeDist);
-    camera.lookAt(lookX, lookY, lookZ);
+    const activeVeh = myDrivingVehicleId ? vehicles.get(myDrivingVehicleId) : null;
+    cameraFeel.apply({
+      dt,
+      isMoving,
+      isSprinting: wantsSprint,
+      isDriving: Boolean(myDrivingVehicleId),
+      vehicleSpeed: activeVeh?.speed || 0,
+      camYaw,
+      lookX,
+      lookY,
+      lookZ,
+      camX: lookX + dirX * safeDist,
+      camY: lookY + dirY * safeDist,
+      camZ: lookZ + dirZ * safeDist,
+    });
 
-    renderer.render(scene, camera);
+    postPipeline.render(dt);
     requestAnimationFrame(loop);
   }
 
@@ -618,6 +732,9 @@ export async function createGameClient({
     startMatch,
     stop,
     setQualityPreset,
+    setGraphicsSettings,
+    getGraphicsSettings,
+    setSoundEnabled,
     applyServerSelfState,
     syncRemotePlayers,
     syncVehicles,

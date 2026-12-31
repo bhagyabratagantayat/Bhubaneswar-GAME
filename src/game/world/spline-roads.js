@@ -3,7 +3,7 @@ import { getTerrainHeight } from './terrain.js';
 
 /**
  * Generates a smooth terrain-aligned road ribbon geometry from OSM polyline points
- * using a centripetal CatmullRomCurve3 spline.
+ * using a centripetal CatmullRomCurve3 spline with subtle drainage camber (raised center crown).
  */
 export function buildSplineRoadGeometry(points, width = 10, yOffset = 0.08) {
   if (!points || points.length < 2) return null;
@@ -13,16 +13,16 @@ export function buildSplineRoadGeometry(points, width = 10, yOffset = 0.08) {
     ctrlPts.push(new THREE.Vector3(p.x, getTerrainHeight(p.x, p.z) + yOffset, p.z));
   }
 
-  // Use centripetal CatmullRomCurve3 for smooth non-looping highway curves
   const curve = new THREE.CatmullRomCurve3(ctrlPts, false, 'centripetal');
   const approxLen = curve.getLength();
-  const segments = Math.max(8, Math.min(90, Math.ceil(approxLen / 18)));
+  const segments = Math.max(8, Math.min(96, Math.ceil(approxLen / 16)));
   const sampled = curve.getPoints(segments);
 
   const positions = [];
   const uvs = [];
   const indices = [];
   const half = width / 2;
+  const camberHeight = 0.055; // Subtle realistic road crown
   let distAcc = 0;
 
   for (let i = 0; i < sampled.length; i++) {
@@ -45,16 +45,23 @@ export function buildSplineRoadGeometry(points, width = 10, yOffset = 0.08) {
     const rz = p.z - nz * half;
     const ly = getTerrainHeight(lx, lz) + yOffset;
     const ry = getTerrainHeight(rx, rz) + yOffset;
-    const midY = Math.max(p.y, (ly + ry) * 0.5);
+    const edgeY = Math.max(p.y, (ly + ry) * 0.5);
 
-    positions.push(lx, midY, lz);
-    positions.push(rx, midY, rz);
+    // 3 vertices across width: left edge, raised crown center, right edge
+    positions.push(lx, edgeY, lz);
+    positions.push(p.x, edgeY + camberHeight, p.z);
+    positions.push(rx, edgeY, rz);
+
     const v = distAcc / 14;
-    uvs.push(0, v, 1, v);
+    uvs.push(0, v, 0.5, v, 1, v);
 
     if (i > 0) {
-      const base = (i - 1) * 2;
-      indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+      const prevBase = (i - 1) * 3;
+      const curBase = i * 3;
+      // Left lane strip
+      indices.push(prevBase, prevBase + 1, curBase, prevBase + 1, curBase + 1, curBase);
+      // Right lane strip
+      indices.push(prevBase + 1, prevBase + 2, curBase + 1, prevBase + 2, curBase + 2, curBase + 1);
     }
   }
 

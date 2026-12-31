@@ -53,8 +53,9 @@ export const GAME_CONFIG = Object.freeze({
 
   // Graphics Quality Presets
   QUALITY_PRESETS: Object.freeze({
-    low: Object.freeze({ pixelRatioCap: 1.0, shadows: false, trees: false, lamps: true }),
-    medium: Object.freeze({ pixelRatioCap: 1.5, shadows: false, trees: true, lamps: true }),
-    high: Object.freeze({ pixelRatioCap: 2.0, shadows: true, trees: true, lamps: true }),
+    low: Object.freeze({ pixelRatioCap: 1.0, shadows: true, trees: true, lamps: true }),
+    medium: Object.freeze({ pixelRatioCap: 1.35, shadows: true, trees: true, lamps: true }),
+    high: Object.freeze({ pixelRatioCap: 1.75, shadows: true, trees: true, lamps: true }),
+    ultra: Object.freeze({ pixelRatioCap: 2.0, shadows: true, trees: true, lamps: true }),
   }),
 });

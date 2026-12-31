@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { buildTerrainChunkGeometry, createSplatTerrainMaterial, getTerrainHeight } from './terrain.js';
 import { samplePoissonPoints, createWindGrassMaterial, createGrassTuftGeometry } from './foliage.js';
+import { getPBRTextureSet, ensureUv2 } from '../graphics/pbr-textures.js';
 
 const CHUNK_SIZE = 250;
 
@@ -10,17 +11,27 @@ function isInsideBaramundaFlatZone(x, z) {
 
 /**
  * Spatial Chunk Streaming Manager (250m chunks).
- * Dynamically loads/unloads splat-mapped terrain, Poisson-scattered trees,
+ * Dynamically loads/unloads splat-mapped terrain, Poisson-scattered trees with PBR bark,
  * and wind-swaying grass around the player as they ride from Patia to Khandagiri.
  */
 export function createChunkManager(scene) {
   const terrainMat = createSplatTerrainMaterial();
   const grassMat = createWindGrassMaterial();
   const grassGeo = createGrassTuftGeometry();
-  const trunkGeo = new THREE.CylinderGeometry(0.18, 0.28, 3.8, 6);
+  const barkSet = getPBRTextureSet('bark', 1, 2);
+
+  const trunkGeo = ensureUv2(new THREE.CylinderGeometry(0.18, 0.3, 3.8, 8));
   const crownGeo = new THREE.IcosahedronGeometry(1.65, 1);
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4636, roughness: 0.92 });
-  const crownMat = new THREE.MeshStandardMaterial({ color: 0x2f7d32, roughness: 0.88, flatShading: true });
+  const trunkMat = new THREE.MeshStandardMaterial({
+    map: barkSet.map,
+    normalMap: barkSet.normalMap,
+    normalScale: new THREE.Vector2(1.1, 1.1),
+    roughnessMap: barkSet.roughnessMap,
+    aoMap: barkSet.aoMap,
+    aoMapIntensity: 0.45,
+    roughness: 0.92,
+  });
+  const crownMat = new THREE.MeshStandardMaterial({ color: 0x2f7d32, roughness: 0.85, metalness: 0.02 });
 
   const activeChunks = new Map(); // key -> THREE.Group
   const dummy = new THREE.Object3D();
@@ -30,11 +41,12 @@ export function createChunkManager(scene) {
     const cz = czIdx * CHUNK_SIZE;
     const grp = new THREE.Group();
 
-    // 1. Splat-mapped terrain tile (skip tiny y-fighting right under flat Baramunda asphalt by offsetting -0.08m)
-    const tGeo = buildTerrainChunkGeometry(cx, cz, CHUNK_SIZE, 10);
+    // 1. Splat-mapped terrain tile (subdivided for smooth rolling Odisha hills)
+    const tGeo = buildTerrainChunkGeometry(cx, cz, CHUNK_SIZE, 16);
     const tMesh = new THREE.Mesh(tGeo, terrainMat);
     tMesh.position.set(cx, -0.08, cz);
     tMesh.receiveShadow = true;
+    tMesh.userData.surface = 'dirt';
     grp.add(tMesh);
 
     // 2. Poisson-scattered trees across the chunk (skipping Baramunda flat terminal/shops)
@@ -52,6 +64,10 @@ export function createChunkManager(scene) {
     if (treePts.length > 0) {
       const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, treePts.length);
       const crowns = new THREE.InstancedMesh(crownGeo, crownMat, treePts.length);
+      trunks.castShadow = true;
+      trunks.receiveShadow = true;
+      crowns.castShadow = true;
+      crowns.receiveShadow = true;
       treePts.forEach((p, i) => {
         const py = getTerrainHeight(p.x, p.z);
         dummy.position.set(p.x, py + 1.9 * p.scale, p.z);
@@ -133,11 +149,17 @@ export function createChunkManager(scene) {
     update,
     terrainMaterial: terrainMat,
     grassMaterial: grassMat,
-    setAtmosphere({ sunDir, sunColor, fogColor, fogDensity }) {
+    setAtmosphere({ sunDir, sunColor, fogColor, fogDensity, rain }) {
       terrainMat.uniforms.uSunDir.value.copy(sunDir);
       terrainMat.uniforms.uSunColor.value.copy(sunColor);
       terrainMat.uniforms.uFogColor.value.copy(fogColor);
       terrainMat.uniforms.uFogDensity.value = fogDensity;
+      if (typeof rain === 'boolean') {
+        terrainMat.uniforms.uWetness.value = rain ? 0.78 : 0.0;
+      }
+    },
+    setRain(active) {
+      terrainMat.uniforms.uWetness.value = active ? 0.78 : 0.0;
     },
   };
 }
