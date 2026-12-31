@@ -3,18 +3,31 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d1629" />
+  <meta property="og:title" content="GTA Bhubaneswar — 3D Open World Chase" />
+  <meta property="og:description" content="Real-time 3D open-world Bhubaneswar chase game (Patia • Baramunda • Khandagiri)." />
+  <meta property="og:image" content="https://gta-bbsr.web.app/logo.png?v=2" />
+  <meta name="twitter:card" content="summary_large_image" />
   <title>GTA Bhubaneswar — 3D Open World Chase</title>
-  <link rel="icon" href="data:," />
+  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=2" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=2" />
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png?v=2" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=2" />
+  <link rel="manifest" href="/manifest.webmanifest?v=2" />
+  <link rel="preload" as="image" href="/logo.webp?v=2" />
   <link rel="stylesheet" href="/src/ui/styles/v3.css" />
 </head>
 <body>
-  <!-- 2.5s 3D Animated Splash Screen -->
+  <!-- 1.7s Logo Flash Intro Splash Screen (tap to skip) -->
   <div id="splash-screen" class="splash-screen" aria-label="Loading GTA Bhubaneswar">
     <div class="splash-stage">
-      <div class="splash-ring"></div>
-      <div class="splash-title-3d">
-        <span class="splash-gta">GTA</span>
-        <span class="splash-city">Bhubaneswar</span>
+      <div class="splash-logo-wrap">
+        <div class="splash-logo-glow" aria-hidden="true"></div>
+        <div class="splash-ring" aria-hidden="true"></div>
+        <picture>
+          <source srcset="/logo.webp?v=2" type="image/webp" />
+          <img class="splash-logo-img" src="/logo.png?v=2" alt="GTA Bhubaneswar" width="220" height="220" decoding="async" fetchpriority="high" />
+        </picture>
       </div>
       <p class="splash-sub">Patia • Baramunda • Khandagiri</p>
       <div class="splash-bar"><div class="splash-bar-fill"></div></div>
@@ -28,12 +41,16 @@
       <div class="panel-card home-card">
         <div class="top-utility">
           <button id="btn-open-settings" class="icon-btn" type="button" aria-label="Settings">⚙</button>
-          <span class="badge-pill">BHUBANESWAR 3D • V3</span>
+          <span class="badge-pill">GTA BBSR • V3</span>
           <button id="btn-toggle-sound" class="icon-btn" type="button" aria-label="Toggle Sound">🔊</button>
         </div>
 
         <div class="hero-brand">
-          <h1 class="display-title">GTA Bhubaneswar</h1>
+          <picture class="hero-logo-pic">
+            <source srcset="/logo.webp?v=2" type="image/webp" />
+            <img class="hero-logo" src="/logo.png?v=2" alt="GTA Bhubaneswar Logo" width="136" height="136" />
+          </picture>
+          <h1 class="display-title sr-title">GTA Bhubaneswar</h1>
           <p class="subtitle">3D Open-World City Chase</p>
           <p class="tagline">Patia Station • Baramunda ISBT • Khandagiri</p>
         </div>

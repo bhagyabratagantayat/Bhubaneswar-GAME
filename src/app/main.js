@@ -767,16 +767,16 @@ scaleInput?.addEventListener('input', onHudPrefChange);
 opacityInput?.addEventListener('input', onHudPrefChange);
 offsetInput?.addEventListener('input', onHudPrefChange);
 
-// 2.5s 3D Animated Splash Screen auto-dismiss (tap to skip)
+// 1.7s Logo Flash Intro Splash Screen auto-dismiss (tap to skip)
 const splashEl = document.getElementById('splash-screen');
 if (splashEl) {
   const hideSplash = () => {
     if (splashEl.classList.contains('splash-hide')) return;
     splashEl.classList.add('splash-hide');
-    setTimeout(() => splashEl.remove(), 480);
+    setTimeout(() => splashEl.remove(), 380);
   };
   splashEl.addEventListener('click', hideSplash);
-  setTimeout(hideSplash, 2600);
+  setTimeout(hideSplash, 1650);
 }
 
 // Full-Screen Real OpenStreetMap Overlay (Open / Close with MAP button, click minimap, or M / Esc)
