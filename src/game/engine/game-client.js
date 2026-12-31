@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { Sky } from 'three/examples/jsm/objects/Sky.js';
+import { createAtmosphere } from '../world/atmosphere.js';
+import { getTerrainHeight } from '../world/terrain.js';
 import { GAME_CONFIG } from '../config/game-config.js';
 import { buildBhubaneswarWorld } from './world-builder.js';
 import { createCharacterModel } from '../characters/character-factory.js';
@@ -42,33 +43,14 @@ export async function createGameClient({
   canvasContainer.innerHTML = '';
   canvasContainer.appendChild(renderer.domElement);
 
-  // Realistic Odisha afternoon Sky + PMREM environment reflections
-  const sky = new Sky();
-  sky.scale.setScalar(4500);
-  scene.add(sky);
-  const skyUniforms = sky.material.uniforms;
-  skyUniforms['turbidity'].value = 4.5;
-  skyUniforms['rayleigh'].value = 1.4;
-  skyUniforms['mieCoefficient'].value = 0.004;
-  skyUniforms['mieDirectionalG'].value = 0.82;
-  const sunVec = new THREE.Vector3();
-  const phi = THREE.MathUtils.degToRad(90 - 44); // 44 deg afternoon sun elevation
-  const theta = THREE.MathUtils.degToRad(140);
-  sunVec.setFromSphericalCoords(1, phi, theta);
-  skyUniforms['sunPosition'].value.copy(sunVec);
-  try {
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(sky, 0.04).texture;
-    pmrem.dispose();
-  } catch {
-    // Fallback gracefully on headless software WebGL if PMREM is unavailable
-  }
+  // Atmospheric Scattering Golden-Hour Sunset Sky + Volumetric FBM Clouds + PMREM reflections
+  const atmosphere = createAtmosphere(scene, renderer, 'sunset');
 
-  // Warm Bhubaneswar afternoon sunlight with crisp soft shadows
-  const hemi = new THREE.HemisphereLight(0xdbeafe, 0x8b6f56, 0.95);
+  // Warm Bhubaneswar sunset sunlight with crisp soft shadows
+  const hemi = new THREE.HemisphereLight(0xffd2a6, 0x6d4c41, 0.92);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfff1d6, 2.15);
-  sun.position.set(28, 38, 22);
+  const sun = new THREE.DirectionalLight(0xffc994, 2.25);
+  sun.position.set(28, 22, 22);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.camera.near = 2;
@@ -126,7 +108,16 @@ export async function createGameClient({
   }
 
   const worldVisuals = buildBhubaneswarWorld(scene);
+  worldVisuals.setAtmosphere(atmosphere.current);
   const physics = await createRapierWorld();
+  let elapsedSec = 0;
+  // Persistent Same Bike odometer (survives across chunk streaming & sessions)
+  let sameBikeOdoM = 0;
+  try {
+    sameBikeOdoM = Number(localStorage.getItem('chor_dhara_same_bike_m') || 0) || 0;
+  } catch {
+    // ignore storage errors
+  }
 
   // Resize handler
   function handleResize() {
@@ -403,20 +394,40 @@ export async function createGameClient({
       }
     }
 
-    // Update vehicle visuals & local-mode driving physics
+    // Update vehicle visuals, terrain elevation, Same Bike persistence & 2-Bone Rider IK
     let nearVehicleType = '';
     const allVehicles = Array.from(vehicles.values());
     for (const v of allVehicles) {
-      if (localMode && v.id === myDrivingVehicleId) {
+      const prevX = v.x;
+      const prevZ = v.z;
+      const isMyVehicle = v.id === myDrivingVehicleId;
+      if (localMode && isMyVehicle) {
         stepVehicleSimulation(v, { throttle: input.rawZ, steer: input.rawX }, dt, allVehicles);
+        const ty = getTerrainHeight(v.x, v.z);
         localPos.x = v.x;
-        localPos.y = 0;
+        localPos.y = ty;
         localPos.z = v.z;
         localPos.yaw = v.yaw;
-        physics.setPosition(v.x, 0, v.z);
+        physics.setPosition(v.x, ty, v.z);
+        if (v.type === 'bike') {
+          sameBikeOdoM += Math.hypot(v.x - prevX, v.z - prevZ);
+          if (Math.random() < 0.04) {
+            try {
+              localStorage.setItem('chor_dhara_same_bike_m', String(Math.round(sameBikeOdoM)));
+            } catch {
+              // ignore
+            }
+          }
+        }
       }
-      v.model.group.position.set(v.x, 0, v.z);
+      const vy = getTerrainHeight(v.x, v.z);
+      v.model.group.position.set(v.x, vy, v.z);
       v.model.group.rotation.y = v.yaw;
+      if (v.type === 'bike') {
+        const leanTarget = isMyVehicle ? input.rawX * Math.min(1, Math.abs(v.speed || 0) / 10) * 0.24 : 0;
+        v.model.group.rotation.z = THREE.MathUtils.lerp(v.model.group.rotation.z, leanTarget, Math.min(1, dt * 10));
+        v.model.updateRider?.(isMyVehicle || Boolean(v.driverSessionId), isMyVehicle ? input.rawX : 0, v.speed || 0);
+      }
       v.model.updateWheels(v.speed || 0, dt);
 
       if (!myDrivingVehicleId && !v.driverSessionId) {
@@ -557,9 +568,11 @@ export async function createGameClient({
       });
     }
 
-    worldVisuals.updateStreaming(localPos.x, localPos.z, dt);
-    sun.position.set(localPos.x + 28, 38, localPos.z + 22);
-    sun.target.position.set(localPos.x, 0, localPos.z);
+    elapsedSec += dt;
+    worldVisuals.updateStreaming(localPos.x, localPos.z, dt, elapsedSec);
+    atmosphere.update(elapsedSec, localPos.x, localPos.z);
+    sun.position.set(localPos.x + 28, localPos.y + 22, localPos.z + 22);
+    sun.target.position.set(localPos.x, localPos.y, localPos.z);
     sun.target.updateMatrixWorld();
 
     // Interpolate remote actors

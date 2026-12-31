@@ -2,7 +2,7 @@
 // for Baramunda Bus Stand & Maa Kali Temple Road, Bhubaneswar.
 import { writeFileSync } from 'node:fs';
 
-const BBOX = '20.2540,85.7760,20.2840,85.8020'; // Khandagiri Square -> Baramunda ISBT -> Fire Station Square (NH-16)
+const BBOX = '20.2520,85.7740,20.3600,85.8260'; // Patia Station -> Jaydev Vihar -> Fire Station -> Baramunda ISBT -> Khandagiri
 const BARAMUNDA_BBOX = '20.2725,85.7895,20.2775,85.7960';
 const ORIGIN = { lat: 20.2748122, lng: 85.7924945 }; // Baramunda Street View reference coordinate
 const METERS_PER_DEG_LAT = 111320;
@@ -16,15 +16,15 @@ function toWorld(lat, lng) {
 }
 
 const query = `
-[out:json][timeout:45];
+[out:json][timeout:60];
 (
   way["building"](${BARAMUNDA_BBOX});
-  way["building"]["name"](${BBOX});
   way["highway"~"trunk|trunk_link|primary|primary_link"](${BBOX});
-  way["leisure"~"park|garden|playground"](${BARAMUNDA_BBOX});
+  way["natural"="water"](${BBOX});
+  way["leisure"~"park|garden"](${BARAMUNDA_BBOX});
   way["amenity"="bus_station"](${BARAMUNDA_BBOX});
-  node["name"]["amenity"~"bus_station|hospital|fuel|police|place_of_worship"](${BBOX});
-  node["highway"="traffic_signals"](${BBOX});
+  node["name"]["railway"="station"](${BBOX});
+  node["name"]["amenity"~"bus_station|place_of_worship"](${BARAMUNDA_BBOX});
 );
 out body;
 >;
@@ -71,6 +71,7 @@ for (const el of data.elements) {
 const buildings = [];
 const roads = [];
 const parks = [];
+const waters = [];
 const landmarks = [];
 
 for (const el of data.elements) {
@@ -136,6 +137,12 @@ for (const el of data.elements) {
       kind: tags.highway,
       points: pts,
     });
+  } else if (tags.natural === 'water' && pts.length >= 3) {
+    waters.push({
+      osmId: el.id,
+      name: tags.name || null,
+      polygon: pts.slice(0, 28),
+    });
   } else if ((tags.leisure || tags.amenity === 'bus_station') && pts.length >= 3) {
     parks.push({
       osmId: el.id,
@@ -149,17 +156,18 @@ for (const el of data.elements) {
 const out = {
   meta: {
     city: 'Bhubaneswar, Odisha, India',
-    district: 'NH-16 Corridor: Khandagiri Square — Baramunda ISBT — Fire Station Square',
+    district: 'Patia Station — Jaydev Vihar — Fire Station — Baramunda ISBT — Khandagiri',
     source: 'OpenStreetMap contributors via Overpass API',
     attribution: '© OpenStreetMap contributors',
     origin: ORIGIN,
     bbox: BBOX,
     scale: '1 world unit = 1 meter',
-    bounds: { minX: -1550, maxX: 850, minZ: -950, maxZ: 2150 },
+    bounds: { minX: -1950, maxX: 3500, minZ: -9500, maxZ: 2550 },
   },
   buildings,
   roads,
   parks,
+  waters,
   landmarks: landmarks.slice(0, 40),
 };
 
@@ -170,5 +178,5 @@ writeFileSync(
 );
 
 console.log(
-  `Saved src/game/level/baramunda-osm.js: ${buildings.length} buildings, ${roads.length} roads, ${parks.length} parks/stations, ${out.landmarks.length} landmarks.`
+  `Saved src/game/level/baramunda-osm.js: ${buildings.length} buildings, ${roads.length} roads, ${parks.length} parks/stations, ${waters.length} water bodies, ${out.landmarks.length} landmarks.`
 );

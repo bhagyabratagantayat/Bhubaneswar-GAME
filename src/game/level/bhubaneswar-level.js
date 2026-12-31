@@ -128,5 +128,6 @@ export const LEVEL_DATA = {
   designedSolids,
   roads: BARAMUNDA_OSM.roads,
   parks: BARAMUNDA_OSM.parks,
+  waters: BARAMUNDA_OSM.waters || [],
   landmarks: BARAMUNDA_OSM.landmarks,
 };

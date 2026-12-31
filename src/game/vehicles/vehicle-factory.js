@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createLicensePlateTexture, createAmaBusSideTexture } from '../engine/textures.js';
+import { createBikeRiderRig } from '../characters/rider-ik.js';
 
 /**
  * Creates detailed driveable Odisha vehicles modeled after real Bhubaneswar streets:
@@ -12,6 +13,7 @@ import { createLicensePlateTexture, createAmaBusSideTexture } from '../engine/te
 export function createVehicleModel(type = 'car') {
   const root = new THREE.Group();
   const wheels = [];
+  let riderRig = null;
 
   const wheelGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.23, 14);
   wheelGeo.rotateZ(Math.PI / 2);
@@ -140,6 +142,10 @@ export function createVehicleModel(type = 'car') {
 
     addWheel(0, 0.34, 0.72, 0.92);
     addWheel(0, 0.34, -0.66, 0.92);
+
+    riderRig = createBikeRiderRig('police');
+    riderRig.group.visible = false;
+    root.add(riderRig.group);
   } else if (type === 'auto' || type === 'auto_black') {
     const isBlack = type === 'auto_black';
     const greenMat = new THREE.MeshStandardMaterial({ color: isBlack ? 0x18181b : 0x15803d, roughness: 0.42, metalness: 0.18 });
@@ -255,5 +261,13 @@ export function createVehicleModel(type = 'car') {
     }
   }
 
-  return { group: root, updateWheels };
+  function updateRider(visible, steer = 0, speed = 0) {
+    if (!riderRig) return;
+    riderRig.group.visible = visible;
+    if (visible) {
+      riderRig.updateIK(steer, speed);
+    }
+  }
+
+  return { group: root, updateWheels, updateRider };
 }

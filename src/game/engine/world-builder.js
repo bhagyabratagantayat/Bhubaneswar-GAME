@@ -13,6 +13,9 @@ import {
   createAmaBusSideTexture,
 } from './textures.js';
 import { createCharacterModel } from '../characters/character-factory.js';
+import { createChunkManager } from '../world/chunk-manager.js';
+import { buildSplineRoadGeometry } from '../world/spline-roads.js';
+import { buildWaterBodies } from '../world/water-shader.js';
 
 const CHUNK_SIZE = 140;
 
@@ -142,18 +145,12 @@ function buildParkedBus(x, z, yaw, amaBus = false) {
  * Builds the bright daylight Baramunda Bus Stand & Maa Kali Temple 3D streetscape.
  */
 export function buildBhubaneswarWorld(scene) {
-  // Bright Odisha daytime sky
-  scene.background = new THREE.Color(0x9bc4eb);
-  scene.fog = new THREE.FogExp2(0xb7d4ef, 0.0028);
+  // 250m Spatial Chunk Streaming (Splat-Mapped Terrain + Poisson Trees + Wind-Sway Grass)
+  const chunkManager = createChunkManager(scene);
+  chunkManager.update(0, 0, 0, 1);
 
-  // Warm sunlit Odisha laterite earth ground spanning Khandagiri -> Baramunda -> Fire Station (NH-16)
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(4600, 4600),
-    new THREE.MeshStandardMaterial({ map: createLateriteDirtTexture(320, 320), roughness: 0.94, metalness: 0.02 })
-  );
-  ground.rotation.x = -Math.PI / 2;
-  ground.receiveShadow = true;
-  scene.add(ground);
+  // Animated Ripple Water Bodies (real OSM lakes + scenic Baramunda Pond)
+  const waterSystem = buildWaterBodies(scene, LEVEL_DATA.waters || []);
 
   // Real OSM Parks & Baramunda Bus Stand tarmac
   const parkMat = new THREE.MeshLambertMaterial({ color: 0x4b7a3c, side: THREE.DoubleSide });
@@ -182,13 +179,14 @@ export function buildBhubaneswarWorld(scene) {
   rightPark.receiveShadow = true;
   scene.add(rightPark);
 
-  // Real OSM NH-16 Roads (Khandagiri Square <-> Baramunda ISBT <-> Fire Station Square)
+  // Real OSM Spline Roads (CatmullRomCurve3 aligned to terrain across Patia <-> Baramunda <-> Khandagiri)
   const roadMatMajor = new THREE.MeshStandardMaterial({ color: 0x474c54, roughness: 0.82, metalness: 0.05, side: THREE.DoubleSide });
   const roadMatMinor = new THREE.MeshStandardMaterial({ color: 0x565c66, roughness: 0.85, side: THREE.DoubleSide });
   for (const r of LEVEL_DATA.roads) {
     const isMajor = r.kind === 'primary' || r.kind === 'secondary' || r.kind === 'trunk';
     const width = isMajor ? 12.0 : r.kind === 'trunk_link' || r.kind === 'primary_link' ? 8.0 : 6.0;
-    const geo = buildRoadRibbonGeometry(r.points, width, 0.03);
+    const geo = buildSplineRoadGeometry(r.points, width, 0.08);
+    if (!geo) continue;
     const mesh = new THREE.Mesh(geo, isMajor ? roadMatMajor : roadMatMinor);
     mesh.receiveShadow = true;
     scene.add(mesh);
@@ -659,13 +657,15 @@ export function buildBhubaneswarWorld(scene) {
   scene.add(palmTrunk);
   scene.add(palmLeaf);
 
-  function updateStreaming(px, pz, dt = 0.016) {
+  function updateStreaming(px, pz, dt = 0.016, timeSec = 0) {
     const pcx = Math.floor(px / CHUNK_SIZE);
     const pcz = Math.floor(pz / CHUNK_SIZE);
     for (const [key, grp] of chunks.entries()) {
       const [cx, cz] = key.split(',').map(Number);
       grp.visible = Math.abs(cx - pcx) <= 2 && Math.abs(cz - pcz) <= 2;
     }
+    chunkManager.update(px, pz, timeSec, 1);
+    waterSystem.update(timeSec);
     for (const ped of pedestrians) {
       ped.model.group.position.x += ped.dir * ped.speed * dt;
       if (ped.model.group.position.x > ped.maxX) ped.dir = -1;
@@ -677,6 +677,12 @@ export function buildBhubaneswarWorld(scene) {
 
   return {
     updateStreaming,
+    setAtmosphere(atm) {
+      chunkManager.setAtmosphere(atm);
+      waterSystem.material.uniforms.uSunDir.value.copy(atm.sunDir);
+      waterSystem.material.uniforms.uSunColor.value.copy(atm.sunColor);
+      waterSystem.material.uniforms.uSkyColor.value.copy(atm.fogColor);
+    },
     setTreesVisible(visible) {
       trunkMesh.visible = visible;
       crownMesh.visible = visible;
